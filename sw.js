@@ -1,8 +1,9 @@
-const CACHE_NAME = 'penguin-sheep-v6';
+const CACHE_NAME = 'penguin-sheep-v7';
 const SHELL_ASSETS = [
   './',
   './index.html',
   './style.css',
+  './sync_engine.js',
   './audio_studio.js',
   './couple_plus.js',
   './ai_companion.js',

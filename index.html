@@ -955,8 +955,11 @@
         <h3>🐧🐑 企鹅与小羊 · 跨网配对</h3>
         <button type="button" class="icon-btn" id="btnCloseCoupleSetup" aria-label="关闭">✕</button>
       </div>
+      <div class="couple-care-tip" style="margin-bottom:12px">
+        💡 <b>两步配对（重要）</b>：两人填<b>同一个暗号</b>，且必须<b>一人选🐧小企鹅、另一人选🐑小绵羊</b>；最简单的方法是设好后直接点最下方「🔗 复制专属邀请链接」发给 TA，对方点开就自动配好！
+      </div>
       <div class="form-group">
-        <label>情侣专属暗号（两人填一样即可异地 4G/5G 实时同步）</label>
+        <label>情侣专属暗号（例如：0120，两人填一样）</label>
         <div class="search-box" style="margin-bottom:0">
           <input type="text" id="inpRoomCode" placeholder="例如：penguin-sheep-520" />
           <button type="button" id="btnGenRoom">随机生成</button>
@@ -974,13 +977,6 @@
         <div class="form-group"><label>TA 的昵称</label><input type="text" id="inpPartnerName" maxlength="12" placeholder="小绵羊" /></div>
       </div>
       <div class="form-group"><label>在一起的纪念日</label><input type="date" id="inpLoveDate" /></div>
-      <div class="form-group">
-        <label>云端同步方式</label>
-        <div class="role-switch" id="syncModeSwitch">
-          <button type="button" class="active" data-mode="cloud">☁️ 免服务器云同步（公网直通）</button>
-          <button type="button" data-mode="api">🚀 自建/Pages 永久库同步</button>
-        </div>
-      </div>
       <div class="setup-actions">
         <button type="button" class="primary-pill-btn" id="btnSaveCoupleSetup">💕 保存并立即联网同步</button>
         <button type="button" class="secondary-pill-btn" id="btnCopyInvite">🔗 复制专属邀请链接发给 TA</button>
@@ -1037,6 +1033,7 @@
 
   <div class="toast" id="toast"></div>
 
+  <script src="sync_engine.js"></script>
   <script src="audio_studio.js"></script>
   <script src="couple_plus.js"></script>
   <script src="ai_companion.js"></script>

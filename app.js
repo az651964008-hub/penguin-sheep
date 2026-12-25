@@ -723,15 +723,20 @@
     if ($('dcCareTip')) $('dcCareTip').textContent = tip;
 
     const dot = $('syncDot'), syncEl = $('coupleSyncStatus');
+    const myTag = c.role === 'B' ? '🐑小绵羊' : '🐧小企鹅';
+    const ptTag = c.role === 'B' ? '🐧小企鹅' : '🐑小绵羊';
     if (!c.roomCode) {
       dot.className = 'sync-dot';
-      syncEl.textContent = '🔗 点右上角「⚙️ 配对」输入同一暗号，两台手机即可异地实时互通！';
+      syncEl.textContent = '🔗 点右上角「⚙️ 配对」设暗号发链接给 TA，两台手机跨网实时互通！';
     } else if (state.sync.status === 'online') {
       dot.className = 'sync-dot online';
-      syncEl.textContent = `💚 已连入情侣小屋「${c.roomCode}」（${c.syncMode === 'api' ? '永久云库' : '公网直通'} · 实时在线）`;
+      const partnerOk = state.sync.partnerSeenTs > 0;
+      syncEl.textContent = partnerOk
+        ? `💚 小屋「${c.roomCode}」已双人互通（我是${myTag} · ${state.sync.realtime ? '秒级实时' : '云端'}同步中）`
+        : `💙 已进小屋「${c.roomCode}」（我是${myTag}），等对方选${ptTag}进同一暗号~`;
     } else {
       dot.className = 'sync-dot connecting';
-      syncEl.textContent = `🟡 正在连接情侣小屋「${c.roomCode}」...`;
+      syncEl.textContent = `🟡 正在连接小屋「${c.roomCode}」...`;
     }
 
     $('pokeFeed').innerHTML = state.feed.pokes.slice(0, 5).map(p => `<div class="poke-item"><span><b>${escapeHtml(p.fromName)}</b>：${escapeHtml(p.text)}</span><time>${fmtTimeShort(p.ts)}</time></div>`).join('')
@@ -799,36 +804,23 @@
     publishCoupleEvent('presence', { tab: state.activeTab, ts: Date.now() });
   }
 
-  // ==================== 双人公网/永久库同步引擎 ====================
-  async function hashRoomTopic(code) {
-    const text = 'penguin_sheep_couple_v3_' + code.trim().toLowerCase();
-    if (window.crypto && window.crypto.subtle) {
-      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-      return 'ps_c_' + Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 22);
-    }
-    let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
-    for (let i = 0; i < text.length; i++) { h1 = Math.imul(h1 ^ text.charCodeAt(i), 2654435761); h2 = Math.imul(h2 ^ text.charCodeAt(i), 1597334677); }
-    return 'ps_c_' + (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0');
-  }
-
+  // ==================== 双人跨网同步调度（EMQX 实时推送 + KVDB 分角色持久化） ====================
   const makeEventId = () => Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+
+  function buildFullSnapshot() {
+    return {
+      profile: { name: state.couple.myName, loveDate: state.couple.loveDate, city: state.city },
+      plus: window.BunnyPlus ? window.BunnyPlus.exportSnapshot() : null,
+      home: window.BunnyHome ? window.BunnyHome.exportSnapshot() : null,
+      aiMemory: window.BunnyAI ? window.BunnyAI.exportSharedMemory() : '',
+    };
+  }
 
   async function publishCoupleEvent(type, payload) {
     const evt = { id: makeEventId(), type, role: state.couple.role, fromName: state.couple.myName, ts: Date.now(), payload };
     applyCoupleEvent(evt, false);
     if (!state.couple.roomCode) return;
-
-    try {
-      if (state.couple.syncMode === 'api') {
-        await fetch(`/api/room/${encodeURIComponent(state.couple.roomCode)}`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(evt),
-        });
-      } else {
-        const topic = state.sync.topic || await hashRoomTopic(state.couple.roomCode);
-        state.sync.topic = topic;
-        await fetch(`https://ntfy.sh/${topic}`, { method: 'POST', body: JSON.stringify(evt) });
-      }
-    } catch {}
+    if (window.BunnySync) window.BunnySync.publish(evt);
   }
 
   function applyCoupleEvent(evt, isRemote = true) {
@@ -883,58 +875,39 @@
   }
 
   function stopCoupleSync() {
-    if (state.sync.es) { state.sync.es.close(); state.sync.es = null; }
-    if (state.sync.pollTimer) { clearInterval(state.sync.pollTimer); state.sync.pollTimer = null; }
+    if (window.BunnySync) window.BunnySync.stop();
     state.sync.status = 'idle';
+    state.sync.realtime = false;
+    state.sync.partnerSeenTs = 0;
   }
 
   async function startCoupleSync() {
     stopCoupleSync();
     const code = (state.couple.roomCode || '').trim();
     if (!code) { renderCoupleView(); return; }
-    state.sync.status = 'connecting'; renderCoupleView();
+    state.sync.status = 'connecting';
+    renderCoupleView();
 
-    if (state.couple.syncMode === 'api') {
-      const pull = async () => {
-        try {
-          const r = await fetch(`/api/room/${encodeURIComponent(code)}`);
-          if (!r.ok) return;
-          const d = await r.json();
-          state.sync.status = 'online';
-          (d.events || []).forEach(ev => applyCoupleEvent(ev, true));
+    if (window.BunnySync) {
+      window.BunnySync.start({
+        roomCode: code,
+        role: state.couple.role,
+        getSnapshot: buildFullSnapshot,
+        onEvent: (ev, isRemote) => applyCoupleEvent(ev, isRemote),
+        onStatus: s => {
+          state.sync.status = s.online ? 'online' : 'connecting';
+          state.sync.realtime = !!s.realtime;
+          state.sync.partnerSeenTs = s.partnerSeenTs || 0;
           renderCoupleView();
-        } catch { state.sync.status = 'connecting'; renderCoupleView(); }
-      };
-      await pull();
-      state.sync.pollTimer = setInterval(pull, 4500);
-      broadcastMyProfile();
-      return;
+        },
+      });
     }
-
-    const topic = await hashRoomTopic(code);
-    state.sync.topic = topic;
-    try {
-      const res = await fetch(`https://ntfy.sh/${topic}/json?poll=1&since=12h`);
-      if (res.ok) {
-        (await res.text()).trim().split('\n').filter(Boolean).forEach(line => {
-          try { const w = JSON.parse(line); if (w.event === 'message' && w.message) applyCoupleEvent(JSON.parse(w.message), false); } catch {}
-        });
-      }
-    } catch {}
-
-    try {
-      const es = new EventSource(`https://ntfy.sh/${topic}/sse`);
-      state.sync.es = es;
-      es.onopen = () => { state.sync.status = 'online'; renderCoupleView(); broadcastMyProfile(); sendPresence(); };
-      es.onmessage = e => { try { const w = JSON.parse(e.data); if (w.event === 'message' && w.message) applyCoupleEvent(JSON.parse(w.message), true); } catch {} };
-      es.onerror = () => { state.sync.status = 'connecting'; renderCoupleView(); };
-    } catch {}
   }
 
   function broadcastMyProfile() {
     if (!state.couple.roomCode) return;
     publishCoupleEvent('profile', { name: state.couple.myName, loveDate: state.couple.loveDate, city: state.city });
-    if (window.BunnyPlus) publishCoupleEvent('plus_snapshot', window.BunnyPlus.exportSnapshot());
+    if (window.BunnySync) window.BunnySync.flushNow();
   }
 
   function checkInviteParams() {
@@ -1052,7 +1025,7 @@
     $('cityDrawer').addEventListener('click', e => { if (e.target === $('cityDrawer')) $('cityDrawer').classList.remove('open'); });
     $('btnCitySearch').addEventListener('click', doCitySearch);
     $('citySearchInput').addEventListener('keydown', e => { if (e.key === 'Enter') doCitySearch(); });
-    $('btnRefresh').addEventListener('click', () => { refreshData(); fetchPartnerWeather(); showToast('已刷新双城实况'); });
+    $('btnRefresh').addEventListener('click', () => { refreshData(); fetchPartnerWeather(); window.BunnySync?.flushNow(); window.BunnySync?.pullNow(); showToast('已刷新双城天气与情侣同步'); });
     $('btnSyncBadge').addEventListener('click', openCoupleSetup);
     $('btnOpenWonders').addEventListener('click', () => { setWeatherSubTab('panelWonders'); switchTab('viewWeather'); });
 
@@ -1103,14 +1076,9 @@
       if (b.dataset.role === 'A' && (!$('inpMyName').value || $('inpMyName').value === '小绵羊')) { $('inpMyName').value = '小企鹅'; $('inpPartnerName').value = '小绵羊'; }
       if (b.dataset.role === 'B' && (!$('inpMyName').value || $('inpMyName').value === '小企鹅')) { $('inpMyName').value = '小绵羊'; $('inpPartnerName').value = '小企鹅'; }
     }));
-    $('syncModeSwitch').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
-      $('syncModeSwitch').querySelectorAll('button').forEach(x => x.classList.remove('active')); b.classList.add('active');
-    }));
-
     $('btnSaveCoupleSetup').addEventListener('click', () => {
       state.couple.roomCode = $('inpRoomCode').value.trim();
       state.couple.role = $('roleSwitch').querySelector('button.active')?.dataset.role || 'A';
-      state.couple.syncMode = $('syncModeSwitch').querySelector('button.active')?.dataset.mode || 'cloud';
       state.couple.myName = $('inpMyName').value.trim() || (state.couple.role === 'B' ? '小绵羊' : '小企鹅');
       state.couple.partnerName = $('inpPartnerName').value.trim() || (state.couple.role === 'B' ? '小企鹅' : '小绵羊');
       state.couple.loveDate = $('inpLoveDate').value || defaultLoveDate;
@@ -1124,11 +1092,15 @@
       const code = $('inpRoomCode').value.trim() || ('ps-' + Math.floor(100000 + Math.random() * 900000));
       $('inpRoomCode').value = code;
       const myR = $('roleSwitch').querySelector('button.active').dataset.role, ptR = myR === 'A' ? 'B' : 'A';
-      const syncM = $('syncModeSwitch').querySelector('button.active').dataset.mode;
       const myN = $('inpMyName').value.trim() || (myR === 'B' ? '小绵羊' : '小企鹅');
       const ptN = $('inpPartnerName').value.trim() || (myR === 'B' ? '小企鹅' : '小绵羊');
-      const url = `${location.origin}${location.pathname}?room=${encodeURIComponent(code)}&role=${ptR}&my=${encodeURIComponent(ptN)}&partner=${encodeURIComponent(myN)}&love=${encodeURIComponent($('inpLoveDate').value || defaultLoveDate)}&sync=${syncM}`;
-      try { await navigator.clipboard.writeText(url); showToast('🔗 邀请链接已复制，微信发给 TA 点开自动配对！'); }
+      // 顺手先保存自己这边的房间配置，确保自己也在房间里
+      state.couple.roomCode = code; state.couple.role = myR; state.couple.myName = myN; state.couple.partnerName = ptN;
+      state.couple.loveDate = $('inpLoveDate').value || defaultLoveDate;
+      saveJson(LS.COUPLE, state.couple);
+      startCoupleSync();
+      const url = `${location.origin}${location.pathname}?room=${encodeURIComponent(code)}&role=${ptR}&my=${encodeURIComponent(ptN)}&partner=${encodeURIComponent(myN)}&love=${encodeURIComponent(state.couple.loveDate)}`;
+      try { await navigator.clipboard.writeText(url); showToast('🔗 邀请链接已复制！微信发给 TA，点开即自动变身另一半并互通 💕'); }
       catch { prompt('复制下方链接发给 TA：', url); }
     });
 
@@ -1171,7 +1143,6 @@
     $('inpPartnerName').value = c.partnerName || (c.role === 'B' ? '小企鹅' : '小绵羊');
     $('inpLoveDate').value = c.loveDate || defaultLoveDate;
     $('roleSwitch').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.role === c.role));
-    $('syncModeSwitch').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.mode === c.syncMode));
     $('coupleSetupDrawer').classList.add('open');
   }
 
@@ -1232,6 +1203,12 @@
     await Promise.all([refreshData(), fetchPartnerWeather()]);
     startCoupleSync();
     setInterval(sendPresence, 15000);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        window.BunnySync?.pullNow();
+        sendPresence();
+      }
+    });
   }
 
   init();

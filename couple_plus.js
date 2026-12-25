@@ -22,7 +22,7 @@
     return {
       period: { lastStart: new Date(Date.now() - 12 * 86400000).toISOString().slice(0, 10), cycleDays: 28, durationDays: 5, symptoms: [], updatedAt: 0 },
       wxStatus: {
-        A: { ico: '😊', label: '美滋滋', note: '', ts: Date.now(), likes: 0 },
+        A: { ico: '😊', label: '美滋滋', note: '', ts: 0, likes: 0 },
         B: { ico: '💗', label: '想你了', note: '', ts: 0, likes: 0 },
       },
       anniversaries: [
@@ -611,11 +611,17 @@
       }
       if (p.wxStatus) {
         const ptR = bridge() && bridge().getRole() === 'A' ? 'B' : 'A';
-        if (p.wxStatus[ptR] && (p.wxStatus[ptR].ts || 0) > (data.wxStatus[ptR].ts || 0)) data.wxStatus[ptR] = p.wxStatus[ptR];
+        const remSt = p.wxStatus[ptR];
+        if (remSt && (remSt.ts || 0) > 0 && (remSt.ts || 0) >= (data.wxStatus[ptR]?.ts || 0)) {
+          data.wxStatus[ptR] = remSt;
+        }
       }
       if (p.avatars) {
-        if (p.avatars.A && !data.avatars.A) data.avatars.A = p.avatars.A;
-        if (p.avatars.B && !data.avatars.B) data.avatars.B = p.avatars.B;
+        const ptR = bridge() && bridge().getRole() === 'A' ? 'B' : 'A';
+        if (p.avatars[ptR]) {
+          data.avatars[ptR] = p.avatars[ptR];
+          if (p.avatars.usePhoto) data.avatars.usePhoto = true;
+        }
       }
       renderAllPlus();
     } else {
@@ -818,7 +824,7 @@
     spinFood: spinFoodWheel,
     openPhotoFrame: () => openPhotoLightbox(0, true),
     applyRemoteEvent,
-    exportSnapshot: () => ({ period: data.period, anniversaries: data.anniversaries, wxStatus: data.wxStatus, consent: data.consent, avatars: { A: data.avatars.A, B: data.avatars.B } }),
+    exportSnapshot: () => ({ period: data.period, anniversaries: data.anniversaries, wxStatus: data.wxStatus, consent: data.consent, avatars: { usePhoto: data.avatars.usePhoto, A: data.avatars.A, B: data.avatars.B } }),
     getAiSummary,
   };
 })();
