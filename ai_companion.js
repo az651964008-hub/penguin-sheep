@@ -42,6 +42,12 @@
   if (!st.privateMemory) st.privateMemory = { A: '', B: '' };
   if (!st.privateMessages) st.privateMessages = { A: [], B: [] };
   if (!st.sheepQuota) st.sheepQuota = { date: new Date().toISOString().slice(0, 10), count: 0 };
+  // 自动清理早期遗留的 Key 报错气泡，防止大模型顺着旧报错上下文误以为还没连通！
+  const isPollutedMsg = m => m && (m.isError || /API\s*Key|sk-xxx|还没填|尚未填入|调用失败/i.test(String(m.text || '')));
+  if (Array.isArray(st.sharedMessages)) st.sharedMessages = st.sharedMessages.filter(m => !isPollutedMsg(m));
+  ['A', 'B'].forEach(r => { if (Array.isArray(st.privateMessages[r])) st.privateMessages[r] = st.privateMessages[r].filter(m => !isPollutedMsg(m)); });
+  // 统一默认走内置云端通道，清除可能遗留的无效本机 apiKey
+  st.apiKey = '';
   let isSending = false;
 
   const $ = id => document.getElementById(id);
@@ -204,14 +210,13 @@
     const sub = $('aiStatusSub');
     if (bannerTitle) {
       bannerTitle.textContent = st.activeSpace === 'shared'
-        ? '💕 共同记忆空间 · 双方实时可见'
-        : (isSheep ? `🐑 小羊专属秘密军师（今日剩余 ${getSheepRemaining()}/${SHEEP_DAILY_LIMIT} 条）` : '🐧 企鹅专属秘密军师（仅男生可见）');
+        ? '💕 懂我们的小管家'
+        : (isSheep ? `🐑 小羊的悄悄话军师（今日剩余 ${getSheepRemaining()}/${SHEEP_DAILY_LIMIT}）` : '🐧 企鹅的悄悄话军师');
     }
     if (sub) {
-      const modeTip = st.activeSpace === 'shared'
-        ? '对话与记忆同步给双方 · 支持直接操控网页'
-        : '本地私密隔离，不自动发给 TA · 可一键同步至共同记忆';
-      sub.textContent = (st.apiKey ? `💚 自定义 Key (${st.model}) · ` : `💚 已默认内置 DeepSeek · `) + modeTip;
+      sub.textContent = st.activeSpace === 'shared'
+        ? '记住你们的小日常，陪你们聊天、写情话、装扮小屋 ✨'
+        : '只属于你的小秘密，想分享时再同步到共同记忆~';
     }
 
     // 仅在秘密军师模式下展示“把个人记忆同步到共同记忆”的快捷按钮
@@ -299,7 +304,10 @@
     if ($('aiInput')) $('aiInput').value = '';
     renderChat();
 
-    const history = msgs.filter(m => !m.pending).slice(-10).map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text }));
+    const history = msgs
+      .filter(m => !m.pending && !m.isError && !isPollutedMsg(m))
+      .slice(-10)
+      .map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text }));
     const bodyPayload = {
       model: st.model || 'deepseek-chat',
       messages: [{ role: 'system', content: buildSystemPrompt() }, ...history],
@@ -351,8 +359,8 @@
     } catch (err) {
       if (usedSheepQuota && st.sheepQuota.count > 0) { st.sheepQuota.count--; save(); }
       msgs[msgs.length - 1] = {
-        id: pendingId, role: 'assistant', fromName: '🤖 提示',
-        text: `⚠️ 暂时连不上 AI：${err.message}\n💡 请点一下底部「🔄 检查更新」或稍后重试${usedSheepQuota ? '（已退还本次额度）' : ''}。`, ts: Date.now(),
+        id: pendingId, role: 'assistant', fromName: '🤖 小管家', isError: true,
+        text: `网络开小差啦，稍后再发一句试试吧~${usedSheepQuota ? '（本次次数已自动退还）' : ''}`, ts: Date.now(),
       };
     } finally {
       isSending = false;
@@ -384,12 +392,9 @@
 
   function openAiConfig() {
     const role = getRole();
-    if ($('inpAiKey')) $('inpAiKey').value = st.apiKey || '';
-    if ($('inpAiBaseUrl')) $('inpAiBaseUrl').value = st.baseUrl || 'https://api.deepseek.com';
-    if ($('inpAiModel')) $('inpAiModel').value = st.model || 'deepseek-chat';
     if ($('inpAiSharedMemory')) $('inpAiSharedMemory').value = st.sharedMemory || '';
     if ($('inpAiPrivateMemory')) $('inpAiPrivateMemory').value = st.privateMemory[role] || '';
-    if ($('lblPrivateMemTitle')) $('lblPrivateMemTitle').textContent = role === 'B' ? '🔒 小羊个人秘密记忆（仅你本地可见）' : '🔒 企鹅个人秘密记忆（仅你本地可见）';
+    if ($('lblPrivateMemTitle')) $('lblPrivateMemTitle').textContent = role === 'B' ? '🔒 小羊的个人小秘密（仅自己可见）' : '🔒 企鹅的个人小秘密（仅自己可见）';
     $('aiConfigDrawer')?.classList.add('open');
   }
 
@@ -419,16 +424,13 @@
 
     $('btnSaveAiConfig')?.addEventListener('click', () => {
       const role = getRole();
-      st.apiKey = ($('inpAiKey')?.value || '').trim();
-      st.baseUrl = ($('inpAiBaseUrl')?.value || 'https://api.deepseek.com').trim();
-      st.model = ($('inpAiModel')?.value || 'deepseek-chat').trim();
       st.sharedMemory = ($('inpAiSharedMemory')?.value || '').trim();
       st.privateMemory[role] = ($('inpAiPrivateMemory')?.value || '').trim();
       save();
       $('aiConfigDrawer')?.classList.remove('open');
       renderChat();
       window.BunnyBridge?.publish('ai_shared_memory_sync', { memory: st.sharedMemory });
-      window.BunnyBridge?.toast('🧠 记忆与 Key 已保存！（共同记忆已同步，个人记忆与 Key 仅存本机）');
+      window.BunnyBridge?.toast('📖 恋爱记忆本已保存！（共同记忆已同步给 TA）');
     });
 
     $('btnClearAiChat')?.addEventListener('click', () => {

@@ -1,15 +1,15 @@
-const CACHE_NAME = 'penguin-sheep-v9';
+const CACHE_NAME = 'penguin-sheep-v10';
 const SHELL_ASSETS = [
   './',
   './index.html',
-  './style.css?v=9',
-  './sync_engine.js?v=9',
-  './audio_studio.js?v=9',
-  './couple_plus.js?v=9',
-  './ai_companion.js?v=9',
-  './home_builder.js?v=9',
-  './app.js?v=9',
-  './manifest.json?v=9',
+  './style.css?v=10',
+  './sync_engine.js?v=10',
+  './audio_studio.js?v=10',
+  './couple_plus.js?v=10',
+  './ai_companion.js?v=10',
+  './home_builder.js?v=10',
+  './app.js?v=10',
+  './manifest.json?v=10',
   './icon.svg',
   './apple-touch-icon.png',
   './icon-512.png',
@@ -31,7 +31,6 @@ self.addEventListener('fetch', e => {
     e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
     return;
   }
-  // 同源前端文件绕过 HTTP 10 分钟磁盘缓存，确保两台手机刷新必拿最新版！
   e.respondWith(
     fetch(e.request, { cache: 'no-cache' })
       .then(res => {

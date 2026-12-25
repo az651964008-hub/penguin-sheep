@@ -768,6 +768,11 @@
   function renderInspector() {
     const box = $('homeInspector');
     if (!box) return;
+    // 横屏/全屏沉浸模式下不弹出属性面板，防止遮挡大房子画面
+    if (document.querySelector('.free-home-card.grand-landscape, .free-home-card.grand-fullscreen')) {
+      box.style.display = 'none';
+      return;
+    }
     const room = getRoom();
     const item = room.items.find(x => x.id === selectedId);
     if (!item) {
@@ -853,17 +858,18 @@
         card.classList.remove('grand-fullscreen', 'grand-landscape');
         document.body.classList.remove('home-immersive-lock');
         $('btnHomeFullscreen').textContent = '📱 横屏大视界';
+        renderInspector();
         try { if (document.fullscreenElement) document.exitFullscreen(); } catch {}
       } else {
+        selectedId = null;
         const isPortraitPhone = window.innerHeight > window.innerWidth;
-        if (isPortraitPhone) {
-          card.classList.add('grand-landscape');
-        } else {
-          card.classList.add('grand-fullscreen');
-        }
+        if (isPortraitPhone) card.classList.add('grand-landscape');
+        else card.classList.add('grand-fullscreen');
         document.body.classList.add('home-immersive-lock');
         $('btnHomeFullscreen').textContent = '↙ 退出横屏';
-        if (bridge()) bridge().toast(isPortraitPhone ? '📱 已进入横屏大视界，把手机横过来欣赏和拖拽吧！' : '⛶ 已进入宽景全屏大视界！');
+        renderInspector();
+        document.querySelectorAll('.free-item').forEach(n => n.classList.remove('selected'));
+        if (bridge()) bridge().toast(isPortraitPhone ? '📱 已进入沉浸横屏，可直接拖拽欣赏~' : '⛶ 已进入宽景全屏大视界！');
       }
     });
 

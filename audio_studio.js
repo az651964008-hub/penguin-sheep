@@ -1,11 +1,8 @@
 (() => {
   'use strict';
 
-  // ==================== 企鹅与小羊首页黑胶音乐盒 V9 ====================
-  // 升级：
-  // 1. 最高 25MB 歌曲按房间哈希分片云同步（换房间/踢出重邀后自动补传）
-  // 2. 对方歌单立刻显示“TA分享的歌”（即使正在下载 10MB 也实时可见进度，可点击重试/手动同步）
-  // 3. 任意曲目（含内置八音盒）均可删除，悬浮条在首页自动隐藏且可点 ✕ 关闭
+  // ==================== 企鹅与小羊首页黑胶音乐盒 V10 ====================
+  // 彻底修复：先拷贝 FileList 再清空 input、立即 ObjectURL 秒播、非阻塞 IndexedDB、双人自动分片同步（最高35MB）
   const BUILTIN_MELODIES = [
     {
       id: 'builtin_lullaby',
@@ -24,7 +21,7 @@
   const DB_NAME = 'penguin_sheep_music_v3';
   const STORE_NAME = 'tracks';
   const LS_MUSIC = 'penguin_sheep_music_cfg_v4';
-  const MAX_SONG_MB = 25;
+  const MAX_SONG_MB = 35;
 
   function loadCfg() { try { return JSON.parse(localStorage.getItem(LS_MUSIC) || '{}'); } catch { return {}; } }
   function saveCfg() {
@@ -33,7 +30,6 @@
         autoPlay: st.autoPlay,
         musicVol: st.musicVol,
         activeId: st.currentTrackId,
-        sharedLinks: st.sharedLinks,
         hiddenBuiltins: st.hiddenBuiltins,
         deletedIds: st.deletedIds,
       }));
@@ -47,11 +43,10 @@
     audioEl: null,
     blobUrl: null,
     dbReady: false,
-    localTracks: [],
-    remoteCatalog: [], // 对方云端已有、本机正在下载或待下载的歌曲元数据列表（立即可见！）
-    uploadingIds: new Map(), // id -> pct
-    downloadingIds: new Map(), // id -> pct
-    sharedLinks: Array.isArray(saved.sharedLinks) ? saved.sharedLinks : [],
+    localTracks: [], // { id, name, mime, buffer, cloudChunks, cloudRoomHash, addedAt }
+    remoteCatalog: [],
+    uploadingIds: new Map(),
+    downloadingIds: new Map(),
     hiddenBuiltins: Array.isArray(saved.hiddenBuiltins) ? saved.hiddenBuiltins : [],
     deletedIds: Array.isArray(saved.deletedIds) ? saved.deletedIds : [],
     syncProgressText: '',
@@ -109,8 +104,8 @@
       const code = el.error ? el.error.code : 0;
       st.isMusicPlaying = false;
       syncMusicUI();
-      const reasons = { 1: '加载中止', 2: '网络拉取失败', 3: '解码失败', 4: '不支持此音频格式，请用 MP3/M4A/WAV' };
-      window.BunnyBridge?.toast('🎵 无法播放：' + (reasons[code] || '请换标准 MP3/M4A'));
+      const reasons = { 1: '加载中止', 2: '网络拉取失败', 3: '解码失败', 4: '不支持该音频格式，请选 MP3/M4A/WAV' };
+      window.BunnyBridge?.toast('🎵 无法播放：' + (reasons[code] || '请换标准 MP3/M4A 歌曲'));
     });
 
     document.body.appendChild(el);
@@ -165,11 +160,10 @@
       .map(m => ({ id: m.id, name: m.name, kind: 'remote_pending', meta: m }));
     return [
       ...st.localTracks.map(t => ({
-        id: t.id, name: t.name, kind: 'local', mime: t.mime, buffer: t.buffer,
+        id: t.id, name: t.name, kind: 'local', mime: t.mime, buffer: t.buffer, liveUrl: t.liveUrl || '',
         cloudChunks: t.cloudChunks || 0, cloudRoomHash: t.cloudRoomHash || '',
       })),
       ...pendingRemotes,
-      ...st.sharedLinks.map(t => ({ id: t.id, name: t.name, kind: 'link', url: t.url, by: t.by })),
       ...builtins,
     ];
   }
@@ -187,10 +181,7 @@
       if (!isAutoAttempt) window.BunnyBridge?.toast('歌单还是空的，点 🎶 导入喜欢的歌吧~');
       return;
     }
-    if (trk.kind === 'remote_pending') {
-      downloadCloudTrack(trk.meta, true);
-      return;
-    }
+    if (trk.kind === 'remote_pending') { downloadCloudTrack(trk.meta, true); return; }
 
     st.currentTrackId = trk.id;
     if (!isAutoAttempt) st.floatDismissed = false;
@@ -202,19 +193,17 @@
     const el = ensureAudioEl();
     el.volume = st.musicVol;
 
-    if (trk.kind === 'local') {
-      if (!trk.buffer || !(trk.buffer.byteLength > 0)) {
-        window.BunnyBridge?.toast('这首歌缓存为空，请重新导入一次~');
-        return;
-      }
+    if (trk.liveUrl) {
+      el.src = trk.liveUrl;
+    } else if (trk.buffer && trk.buffer.byteLength > 0) {
       if (st.blobUrl) { URL.revokeObjectURL(st.blobUrl); st.blobUrl = null; }
       st.blobUrl = URL.createObjectURL(new Blob([trk.buffer], { type: trk.mime || 'audio/mpeg' }));
       el.src = st.blobUrl;
-      el.load();
-    } else if (trk.kind === 'link') {
-      el.src = trk.url;
-      el.load();
+    } else {
+      window.BunnyBridge?.toast('这首歌还在加载中，请稍候 1 秒再点播放~');
+      return;
     }
+    el.load();
 
     try {
       await el.play();
@@ -258,10 +247,17 @@
   }
 
   async function saveBufferTrack(item) {
-    const db = await openMusicDb();
-    const tx = db.transaction(STORE_NAME, 'readwrite');
-    tx.objectStore(STORE_NAME).put(item);
-    await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = rej; });
+    try {
+      const db = await openMusicDb();
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      // 不把临时 liveUrl 存进 IndexedDB
+      const copy = {
+        id: item.id, name: item.name, mime: item.mime, buffer: item.buffer,
+        cloudChunks: item.cloudChunks || 0, cloudRoomHash: item.cloudRoomHash || '', addedAt: item.addedAt || Date.now(),
+      };
+      tx.objectStore(STORE_NAME).put(copy);
+      await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = rej; });
+    } catch {}
   }
 
   async function loadTracksFromDb() {
@@ -273,7 +269,6 @@
     } catch { st.localTracks = []; }
     st.dbReady = true;
     syncMusicUI();
-    // 数据库读完后，如果房间已经连上，自动检查是否有未同步到当前房间的本地歌曲
     if (curRoomHash()) syncPendingLocalTracks();
   }
 
@@ -292,7 +287,7 @@
 
     const sizeMb = (item.buffer.byteLength / (1024 * 1024)).toFixed(1);
     st.uploadingIds.set(item.id, 0);
-    st.syncProgressText = `☁️ 正在上传《${item.name}》(${sizeMb}MB) 同步给 TA：0%`;
+    st.syncProgressText = `☁️ 正在同步《${item.name}》(${sizeMb}MB)：0%`;
     syncMusicUI();
 
     try {
@@ -304,7 +299,7 @@
       if (info && info.totalChunks) {
         item.cloudChunks = info.totalChunks;
         item.cloudRoomHash = rh;
-        await saveBufferTrack(item);
+        saveBufferTrack(item);
         st.uploadingIds.delete(item.id);
         st.syncProgressText = '';
         syncMusicUI();
@@ -313,13 +308,13 @@
         });
         window.BunnyBridge?.publish('bgm_manifest_sync', { list: exportManifest() });
         window.BunnySync?.flushNow?.();
-        window.BunnyBridge?.toast(`🎵 《${item.name}》(${sizeMb}MB) 已云同步给 TA，TA 打开歌单即可看到！`);
+        window.BunnyBridge?.toast(`🎵 《${item.name}》已同步给 TA！`);
       }
-    } catch (err) {
+    } catch {
       st.uploadingIds.delete(item.id);
       st.syncProgressText = '';
       syncMusicUI();
-      window.BunnyBridge?.toast(`⚠️ 《${item.name}》同步中断，可在歌单点「☁️同步」重试`);
+      window.BunnyBridge?.toast(`⚠️ 《${item.name}》同步中断，可点歌单里的「☁️ 同步给TA」重试`);
     }
   }
 
@@ -335,7 +330,7 @@
     if (!rh || !window.BunnySync) return;
 
     st.downloadingIds.set(meta.id, 0);
-    st.syncProgressText = `⬇️ 正在接收 TA 分享的《${meta.name}》：0%`;
+    st.syncProgressText = `⬇️ 正在接收 TA 的《${meta.name}》：0%`;
     syncMusicUI();
     try {
       const buffer = await window.BunnySync.downloadBinaryChunked('aud_' + meta.id, meta.chunks, pct => {
@@ -357,7 +352,7 @@
         st.syncProgressText = '';
         syncMusicUI();
         if (st.autoPlay || autoPlayAfter) playTrackById(item.id, !autoPlayAfter);
-        window.BunnyBridge?.toast(`🎵 已成功接收 TA 的《${item.name}》！`);
+        window.BunnyBridge?.toast(`🎵 已收到 TA 同步的《${item.name}》！`);
       }
     } catch {
       st.downloadingIds.delete(meta.id);
@@ -369,9 +364,7 @@
   function syncPendingLocalTracks() {
     const rh = curRoomHash();
     if (!rh || !st.dbReady) return;
-    const need = st.localTracks.filter(t => !t.cloudChunks || t.cloudRoomHash !== rh);
-    need.forEach(t => uploadTrackToCloud(t));
-    // 已传到当前房间的也立刻推一次歌单目录，确保对方能看到
+    st.localTracks.filter(t => !t.cloudChunks || t.cloudRoomHash !== rh).forEach(t => uploadTrackToCloud(t));
     const manifest = exportManifest();
     if (manifest.length) {
       window.BunnyBridge?.publish('bgm_manifest_sync', { list: manifest });
@@ -379,65 +372,53 @@
     }
   }
 
-  async function addLocalFiles(fileList) {
-    if (!fileList || !fileList.length) return;
-    let lastAdded = null;
-    for (const file of Array.from(fileList)) {
+  async function addLocalFiles(files) {
+    if (!files || !files.length) return;
+    // 确保歌单展开让用户立刻看见导入的歌曲
+    $('homeMusicDrawer')?.classList.add('open');
+    let firstPlayItem = null;
+
+    for (const file of files) {
       const ext = (file.name.split('.').pop() || '').toLowerCase();
       if (['ncm', 'qmc0', 'qmc3', 'qmcflac', 'mgg', 'kgm'].includes(ext)) {
-        window.BunnyBridge?.toast(`❌ ${file.name} 是加密格式，请先转成标准 MP3`);
+        window.BunnyBridge?.toast(`❌ ${file.name} 是加密格式，请先转为标准 MP3`);
         continue;
       }
       if (file.size > MAX_SONG_MB * 1024 * 1024) {
         window.BunnyBridge?.toast(`文件 ${file.name} 超过 ${MAX_SONG_MB}MB，请压缩后导入`);
         continue;
       }
-      const buffer = await file.arrayBuffer();
+
+      // 1. 立即建立临时 ObjectURL，保持用户手势秒级起播 + 立刻上屏显示！
+      const liveUrl = URL.createObjectURL(file);
       const item = {
         id: 'trk_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
         name: file.name.replace(/\.[^.]+$/, ''),
         mime: guessAudioMime(file.name, file.type),
-        buffer,
+        liveUrl,
+        buffer: null,
         cloudChunks: 0,
         cloudRoomHash: '',
         addedAt: Date.now(),
       };
       st.localTracks.unshift(item);
-      lastAdded = item;
-      await saveBufferTrack(item);
-      uploadTrackToCloud(item);
-    }
+      if (!firstPlayItem) firstPlayItem = item;
+      syncMusicUI();
 
-    if (lastAdded) {
-      await playTrackById(lastAdded.id, false);
-      if (!curRoomHash()) window.BunnyBridge?.toast(`🎵 已导入《${lastAdded.name}》（配对进房间后会自动云同步给 TA）`);
-    }
-  }
+      // 2. 立即开始播放第一首（不等磁盘和网络）
+      if (item === firstPlayItem) {
+        playTrackById(item.id, false);
+      }
 
-  function addSharedMusicLink(name, url, fromRemote = false, by = '') {
-    const cleanUrl = (url || '').trim();
-    if (!cleanUrl || !/^https?:\/\//i.test(cleanUrl)) {
-      if (!fromRemote) window.BunnyBridge?.toast('请输入 http:// 或 https:// 开头的音频直链');
-      return;
-    }
-    const item = {
-      id: 'lnk_' + Date.now().toString(36),
-      name: (name || '').trim() || '我们的专属背景歌 💕',
-      url: cleanUrl,
-      by: by || (window.BunnyBridge ? window.BunnyBridge.getMyName() : '小企鹅'),
-    };
-    if (!st.sharedLinks.some(x => x.url === cleanUrl)) {
-      st.sharedLinks.unshift(item);
-      st.sharedLinks = st.sharedLinks.slice(0, 12);
-    }
-    st.currentTrackId = item.id;
-    saveCfg(); syncMusicUI();
-    if (!fromRemote) {
-      playTrackById(item.id, false);
-      window.BunnyBridge?.publish('bgm_link_add', item);
-      window.BunnyBridge?.toast('🎶 共享链接已同步给 TA！');
-    } else if (st.autoPlay) {
-      playTrackById(item.id, true);
+      // 3. 后台读取字节 -> 非阻塞存 IndexedDB -> 自动分片同步给对方
+      file.arrayBuffer().then(buf => {
+        item.buffer = buf;
+        saveBufferTrack(item);
+        if (curRoomHash()) uploadTrackToCloud(item);
+        else window.BunnyBridge?.toast(`🎵 《${item.name}》已导入播放（配对房间后自动同步给 TA）`);
+      }).catch(() => {
+        window.BunnyBridge?.toast(`⚠️ 读取《${item.name}》失败，请重试`);
+      });
     }
   }
 
@@ -448,10 +429,6 @@
     if (id.startsWith('builtin_')) {
       if (!st.hiddenBuiltins.includes(id)) st.hiddenBuiltins.push(id);
       saveCfg();
-    } else if (id.startsWith('lnk_')) {
-      st.sharedLinks = st.sharedLinks.filter(x => x.id !== id);
-      saveCfg();
-      if (!fromRemote) window.BunnyBridge?.publish('bgm_link_del', { id });
     } else if (id.startsWith('trk_')) {
       st.localTracks = st.localTracks.filter(x => x.id !== id);
       if (!st.deletedIds.includes(id)) st.deletedIds.push(id);
@@ -471,7 +448,7 @@
     st.currentTrackId = remain[0] ? remain[0].id : '';
     saveCfg();
     syncMusicUI();
-    if (!fromRemote) window.BunnyBridge?.toast('🗑️ 已从歌单删除该歌曲');
+    if (!fromRemote) window.BunnyBridge?.toast('🗑️ 已删除该歌曲');
   }
 
   function syncMusicUI() {
@@ -480,9 +457,9 @@
     if ($('homeVinylTitle')) $('homeVinylTitle').textContent = cur ? cur.name : '歌单为空 · 点 🎶 导入歌曲';
     if ($('homeVinylSub')) {
       if (st.syncProgressText) $('homeVinylSub').textContent = st.syncProgressText;
-      else if (st.isMusicPlaying) $('homeVinylSub').textContent = cur && cur.kind === 'local' && cur.cloudRoomHash === rh && rh ? '💕 已双人云同步 · 温柔循环中' : '🎵 正在温柔循环播放...';
-      else if (st.waitingFirstGesture) $('homeVinylSub').textContent = '✨ 轻点屏幕任意处或点 ▶ 立即自动播';
-      else $('homeVinylSub').textContent = cur ? (st.autoPlay ? '已开启谁登都自动播 · 点 ▶ 播放' : '已暂停') : '点击右侧 🎶 导入你们喜欢的歌';
+      else if (st.isMusicPlaying) $('homeVinylSub').textContent = cur && cur.kind === 'local' && cur.cloudRoomHash === rh && rh ? '💕 双人已同步 · 播放中' : '🎵 正在播放...';
+      else if (st.waitingFirstGesture) $('homeVinylSub').textContent = '✨ 轻点屏幕或点 ▶ 自动播放';
+      else $('homeVinylSub').textContent = cur ? (st.autoPlay ? '谁登录都自动播 · 点 ▶ 播放' : '已暂停') : '点右侧 🎶 导入你们喜欢的歌';
     }
     if ($('btnHomePlayPause')) $('btnHomePlayPause').textContent = st.isMusicPlaying ? '⏸' : '▶';
     if ($('homeVinylDisc')) $('homeVinylDisc').classList.toggle('spinning', st.isMusicPlaying);
@@ -502,11 +479,11 @@
         } else if (t.kind === 'local') {
           const upct = st.uploadingIds.get(t.id);
           if (upct !== undefined) tagHtml = `<span class="track-kind">☁️ 同步 ${upct}%</span>`;
-          else if (rh && t.cloudChunks > 0 && t.cloudRoomHash === rh) tagHtml = `<span class="track-kind">✅ 已云同步</span>`;
+          else if (rh && t.cloudChunks > 0 && t.cloudRoomHash === rh) tagHtml = `<span class="track-kind">✅ 已同步</span>`;
           else if (rh) tagHtml = `<button type="button" class="track-sync-btn" data-act="resync">☁️ 同步给TA</button>`;
           else tagHtml = `<span class="track-kind">本地</span>`;
         } else {
-          tagHtml = `<span class="track-kind">${t.kind === 'link' ? '直链共享' : '内置'}</span>`;
+          tagHtml = `<span class="track-kind">内置</span>`;
         }
 
         return `
@@ -514,12 +491,12 @@
             <button type="button" class="track-play-btn" data-act="play">${t.kind === 'remote_pending' ? '⬇' : (active ? '⏸' : '▶')}</button>
             <span class="track-name">${esc(t.name)}</span>
             ${tagHtml}
-            <button type="button" class="track-del-btn" data-act="del" title="删除歌曲">🗑️</button>
+            <button type="button" class="track-del-btn" data-act="del" title="删除">🗑️</button>
           </div>
         `;
       }).join('');
       const restoreBtn = st.hiddenBuiltins.length
-        ? `<button type="button" class="restore-builtin-btn" id="btnRestoreBuiltins">↺ 恢复已删除的内置八音盒</button>` : '';
+        ? `<button type="button" class="restore-builtin-btn" id="btnRestoreBuiltins">↺ 恢复内置八音盒</button>` : '';
       host.innerHTML = (rows || '<div class="wish-empty-hint">歌单空空的，点上方「+ 导入歌曲」吧~</div>') + restoreBtn;
 
       host.querySelectorAll('.track-row').forEach(row => {
@@ -569,8 +546,6 @@
   async function applyRemoteEvent(evt) {
     if (!evt || !evt.type) return false;
     const p = evt.payload || {};
-    if (evt.type === 'bgm_link_add' && p.url) { addSharedMusicLink(p.name, p.url, true, p.by); return true; }
-    if (evt.type === 'bgm_link_del' && p.id) { st.sharedLinks = st.sharedLinks.filter(x => x.id !== p.id); saveCfg(); syncMusicUI(); return true; }
     if (evt.type === 'bgm_track_del' && p.id) { await deleteTrack(p.id, true); return true; }
     if (evt.type === 'bgm_chunked_add' && p.id && p.chunks) { downloadCloudTrack(p, false); return true; }
     if (evt.type === 'bgm_manifest_sync' && Array.isArray(p.list)) {
@@ -582,7 +557,12 @@
 
   async function initAudioStudio() {
     await loadTracksFromDb();
-    $('inpHomeMusicFiles')?.addEventListener('change', e => { addLocalFiles(e.target.files); e.target.value = ''; });
+    // 关键修复：必须先把 live FileList 拷贝成普通 Array，再清空 e.target.value！
+    $('inpHomeMusicFiles')?.addEventListener('change', e => {
+      const files = Array.from(e.target.files || []);
+      e.target.value = '';
+      if (files.length) addLocalFiles(files);
+    });
     $('btnHomePlayPause')?.addEventListener('click', togglePlayPause);
     $('btnHomeNextTrack')?.addEventListener('click', playNextTrack);
     $('btnTogglePlaylist')?.addEventListener('click', () => { $('homeMusicDrawer')?.classList.toggle('open'); });
@@ -599,11 +579,6 @@
         if (st.audioEl && st.audioEl.duration) st.audioEl.currentTime = (Number(e.target.value) / 100) * st.audioEl.duration;
       });
     }
-    $('btnAddMusicLink')?.addEventListener('click', () => {
-      addSharedMusicLink($('inpMusicLinkName')?.value, $('inpMusicLinkUrl')?.value, false);
-      if ($('inpMusicLinkName')) $('inpMusicLinkName').value = '';
-      if ($('inpMusicLinkUrl')) $('inpMusicLinkUrl').value = '';
-    });
     $('btnFloatStopAudio')?.addEventListener('click', pauseAudio);
     $('btnFloatCloseBar')?.addEventListener('click', () => { st.floatDismissed = true; syncMusicUI(); });
 

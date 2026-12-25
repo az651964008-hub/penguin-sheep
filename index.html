@@ -11,8 +11,8 @@
   <title>企鹅与小羊 · 双城情侣小屋</title>
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="icon-512.png" />
-  <link rel="manifest" href="manifest.json?v=9" />
-  <link rel="stylesheet" href="style.css?v=9" />
+  <link rel="manifest" href="manifest.json?v=10" />
+  <link rel="stylesheet" href="style.css?v=10" />
 </head>
 <body class="theme-clear-day">
   <div class="bg-canvas" id="bgCanvas">
@@ -152,14 +152,6 @@
               <span>音量</span>
               <input type="range" id="homeVolSlider" min="0" max="100" value="78" />
             </div>
-            <div class="shared-link-box">
-              <div class="slb-tip">💕 支持直接导入最高 <b>25MB</b> 歌曲自动分片云同步给 TA；歌单里任意曲目（含内置八音盒）均可随时删除：</div>
-              <div class="slb-row">
-                <input type="text" id="inpMusicLinkName" maxlength="24" placeholder="歌名" />
-                <input type="text" id="inpMusicLinkUrl" placeholder="音频直链 https://...mp3" />
-                <button type="button" id="btnAddMusicLink">同步给TA</button>
-              </div>
-            </div>
             <div class="track-list" id="homeTrackList"></div>
           </div>
         </div>
@@ -218,7 +210,7 @@
         </div>
 
         <footer class="app-footer">
-          🐧 企鹅与小羊 🐑 · 双城情侣小屋 V9<br/>
+          🐧 企鹅与小羊 🐑 · 双城情侣小屋 V10<br/>
           <button type="button" class="footer-secret-link" id="btnFooterSecretPeriod">· 小羊私密手账 ·</button>
           <button type="button" class="footer-secret-link" id="btnForceUpdate">· 🔄 检查更新 ·</button>
         </footer>
@@ -284,7 +276,7 @@
           <!-- 工具1：AI 一句话造物 & 换场景 -->
           <div class="home-tool-pane active" id="pane_ai">
             <div class="free-ai-desc" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-              <span>想到什么就写什么——DeepSeek 现场画出透明摆件或重绘房间：</span>
+              <span>想到什么就写什么，立刻画出专属摆件或重绘整间屋子：</span>
               <span class="card-badge pink" id="homeAiQuotaBadge" style="flex-shrink:0">今日剩余 10/10 次</span>
             </div>
             <div class="note-compose" style="margin-bottom:8px">
@@ -381,14 +373,14 @@
         </details>
       </section>
 
-      <!-- ==================== Tab 3: 🤖 懂我们的 AI ==================== -->
+      <!-- ==================== Tab 3: 🤖 懂我们 ==================== -->
       <section class="tab-view" id="viewAi">
         <div class="ai-banner">
           <div class="ab-left">
-            <div class="ab-title" id="aiSpaceBannerTitle">🤖 懂我们的 AI · 共同记忆空间</div>
-            <div class="ab-sub" id="aiStatusSub">双人实时可见 · 支持直接语音/文字操控网页</div>
+            <div class="ab-title" id="aiSpaceBannerTitle">💕 懂我们的小管家</div>
+            <div class="ab-sub" id="aiStatusSub">记住你们的小日常，陪你们聊天、写情话、装扮小屋 ✨</div>
           </div>
-          <button type="button" class="ch-setup-btn" id="btnOpenAiConfig">🧠 记忆/Key</button>
+          <button type="button" class="ch-setup-btn" id="btnOpenAiConfig">📖 记忆本</button>
         </div>
 
         <!-- 共同记忆 vs 私密军师 空间切换 -->
@@ -844,45 +836,29 @@
     </div>
   </div>
 
-  <!-- 🧠 懂我们的 AI：共同记忆 + 个人秘密记忆 + DeepSeek 设置弹窗 -->
+  <!-- 📖 懂我们：共同记忆 + 个人小秘密弹窗（免配置） -->
   <div class="drawer-backdrop" id="aiConfigDrawer">
     <div class="drawer-panel">
       <div class="drawer-head">
-        <h3>🧠 恋爱记忆本 & DeepSeek 配置</h3>
+        <h3>📖 我们的恋爱记忆本</h3>
         <button type="button" class="icon-btn" id="btnCloseAiConfig" aria-label="关闭">✕</button>
       </div>
 
       <div class="form-group">
-        <label>DeepSeek API Key（✅ 已默认内置云端加密代理，留空即可直接畅聊；仅想换用自己的 Key 时才填）</label>
-        <input type="password" id="inpAiKey" placeholder="留空即自动使用已内置的 DeepSeek API ✨" />
-      </div>
-
-      <div class="form-row-2">
-        <div class="form-group">
-          <label>接口地址</label>
-          <input type="text" id="inpAiBaseUrl" value="https://api.deepseek.com" />
-        </div>
-        <div class="form-group">
-          <label>模型名称</label>
-          <input type="text" id="inpAiModel" value="deepseek-chat" />
-        </div>
+        <label>💕 共同记忆本（双方自动同步，写得越细小管家越懂你们）</label>
+        <textarea id="inpAiSharedMemory" rows="6" placeholder="例如：
+- 小企鹅：喜欢喝冰美式，闷骚但很宠人
+- 小绵羊：爱吃甜品和火锅，不开心时吃顿好吃的+抱抱就好
+- 我们的共同回忆：最喜欢一起看海边日落和吃夜宵..."></textarea>
       </div>
 
       <div class="form-group">
-        <label>📖 共同记忆本（双方自动同步，写得越细 AI 越懂你们）</label>
-        <textarea id="inpAiSharedMemory" rows="5" placeholder="例如：
-- 男生小企鹅：程序员，喜欢喝冰美式，有点闷骚但很宠人
-- 女生小绵羊：爱吃甜品和火锅，不开心时吃顿好吃的+抱抱就好
-- 我们的暗号/共同回忆：最喜欢一起看海边日落和吃夜宵..."></textarea>
-      </div>
-
-      <div class="form-group">
-        <label id="lblPrivateMemTitle">🔒 个人秘密记忆（仅你本地可见，不会自动发给 TA）</label>
+        <label id="lblPrivateMemTitle">🔒 个人小秘密（仅自己可见，不会自动发给 TA）</label>
         <textarea id="inpAiPrivateMemory" rows="4" placeholder="悄悄记下给 TA 的惊喜灵感、礼物清单、想说的悄悄话..."></textarea>
       </div>
 
       <div class="setup-actions">
-        <button type="button" class="primary-pill-btn" id="btnSaveAiConfig">💾 保存记忆与配置（共同记忆同步给 TA）</button>
+        <button type="button" class="primary-pill-btn" id="btnSaveAiConfig">💾 保存记忆本</button>
         <button type="button" class="secondary-pill-btn" id="btnSyncPrivModal">✨ 把个人记忆同步到共同记忆</button>
         <button type="button" class="secondary-pill-btn" id="btnClearAiChat">🧹 清空当前聊天记录</button>
       </div>
@@ -1036,11 +1012,11 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="sync_engine.js?v=9"></script>
-  <script src="audio_studio.js?v=9"></script>
-  <script src="couple_plus.js?v=9"></script>
-  <script src="ai_companion.js?v=9"></script>
-  <script src="home_builder.js?v=9"></script>
-  <script src="app.js?v=9"></script>
+  <script src="sync_engine.js?v=10"></script>
+  <script src="audio_studio.js?v=10"></script>
+  <script src="couple_plus.js?v=10"></script>
+  <script src="ai_companion.js?v=10"></script>
+  <script src="home_builder.js?v=10"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>
