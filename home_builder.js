@@ -165,52 +165,94 @@
     return svg;
   }
 
-  // ==================== 实时天气窗户底图 ====================
+  // ==================== 宏伟双层挑高落地窗梦想小屋底图（480x360 宽景大画幅） ====================
   function buildDefaultRoomBgSvg(bg) {
-    const wall = bg.wall || '#fff6f0';
-    const floor = bg.floor || '#f2decb';
+    const wall = bg.wall || '#fff7f2';
+    const floor = bg.floor || '#ebd5be';
     const b = bridge();
     const wb = b ? b.getWeatherBrief() : { isDay: 1, isRain: false, sunsetHigh: false };
     const isNight = wb.isDay === 0;
     const isRain = !!wb.isRain;
 
-    let skyTop = '#7dd3fc', skyBot = '#e0f2fe', skyDeco = '<circle cx="236" cy="50" r="13" fill="#fde047"/>';
+    let skyTop = '#38bdf8', skyMid = '#93c5fd', skyBot = '#fef3c7';
+    let skyDeco = '<circle cx="332" cy="76" r="18" fill="#fef08a"/><circle cx="332" cy="76" r="32" fill="#fde047" opacity="0.22"/><path d="M126 98 Q144 82 168 88 Q182 76 202 90 Q218 92 214 104 L126 104 Z" fill="#fff" opacity="0.72"/>';
+    let mountainCol = '#93c5fd', seaCol = '#60a5fa', lightTint = 'rgba(254,240,138,0.22)';
+
     if (isNight) {
-      skyTop = '#1e1b4b'; skyBot = '#312e81';
-      skyDeco = '<circle cx="236" cy="46" r="10" fill="#fef08a"/><circle cx="152" cy="42" r="1.8" fill="#fff"/><circle cx="186" cy="34" r="1.5" fill="#fff"/><circle cx="210" cy="58" r="1.6" fill="#fff"/>';
+      skyTop = '#0f172a'; skyMid = '#1e1b4b'; skyBot = '#4c1d95';
+      skyDeco = '<circle cx="338" cy="74" r="14" fill="#fef9c3"/><circle cx="132" cy="64" r="1.8" fill="#fff"/><circle cx="174" cy="48" r="2.2" fill="#fde047"/><circle cx="216" cy="76" r="1.5" fill="#fff"/><circle cx="268" cy="54" r="1.9" fill="#fff"/><circle cx="302" cy="96" r="1.4" fill="#fff"/><circle cx="152" cy="112" r="1.5" fill="#c4b5fd"/>';
+      mountainCol = '#312e81'; seaCol = '#1e3a8a'; lightTint = 'rgba(196,181,253,0.16)';
     } else if (wb.sunsetHigh) {
-      skyTop = '#fb7185'; skyBot = '#fed7aa';
-      skyDeco = '<circle cx="195" cy="88" r="18" fill="#fef08a" opacity="0.9"/>';
+      skyTop = '#e11d48'; skyMid = '#fb7185'; skyBot = '#fde68a';
+      skyDeco = '<circle cx="240" cy="156" r="28" fill="#fef08a" opacity="0.92"/><ellipse cx="164" cy="94" rx="44" ry="9" fill="#fda4af" opacity="0.55"/><ellipse cx="316" cy="108" rx="48" ry="10" fill="#fed7aa" opacity="0.55"/>';
+      mountainCol = '#9d174d'; seaCol = '#f43f5e'; lightTint = 'rgba(251,146,60,0.24)';
     } else if (isRain) {
-      skyTop = '#64748b'; skyBot = '#cbd5e1';
-      skyDeco = '<path d="M150 48 L146 62 M176 42 L172 56 M205 52 L201 66 M232 45 L228 59" stroke="#bae6fd" stroke-width="2" stroke-linecap="round"/>';
+      skyTop = '#475569'; skyMid = '#94a3b8'; skyBot = '#cbd5e1';
+      skyDeco = '<path d="M135 72 L127 98 M178 60 L170 86 M226 84 L218 110 M276 66 L268 92 M328 78 L320 104" stroke="#bae6fd" stroke-width="2.2" stroke-linecap="round" opacity="0.8"/>';
+      mountainCol = '#64748b'; seaCol = '#94a3b8'; lightTint = 'rgba(186,230,253,0.16)';
     }
 
     const windowMarkup = bg.showWindow !== false ? `
-      <rect x="114" y="20" width="132" height="96" rx="12" fill="url(#freeWinSky)" stroke="#ffffff" stroke-width="5"/>
+      <!-- 宏伟挑高拱形落地全景窗 -->
+      <path d="M96 226 L96 92 A144 68 0 0 1 384 92 L384 226 Z" fill="url(#grandSky)" stroke="#ffffff" stroke-width="6"/>
       ${skyDeco}
-      <line x1="180" y1="20" x2="180" y2="116" stroke="rgba(255,255,255,0.75)" stroke-width="3"/>
-      <line x1="114" y1="70" x2="246" y2="70" stroke="rgba(255,255,255,0.65)" stroke-width="2.5"/>
+      <!-- 远山与海平面景观 -->
+      <path d="M99 194 Q158 148 228 182 Q298 142 381 188 L381 223 L99 223 Z" fill="${mountainCol}" opacity="0.45"/>
+      <rect x="99" y="196" width="282" height="27" fill="${seaCol}" opacity="0.42"/>
+      <!-- 宏伟落地窗格线条 -->
+      <line x1="192" y1="30" x2="192" y2="226" stroke="rgba(255,255,255,0.72)" stroke-width="3.5"/>
+      <line x1="288" y1="30" x2="288" y2="226" stroke="rgba(255,255,255,0.72)" stroke-width="3.5"/>
+      <line x1="96" y1="126" x2="384" y2="126" stroke="rgba(255,255,255,0.62)" stroke-width="3"/>
+      <line x1="96" y1="184" x2="384" y2="184" stroke="rgba(255,255,255,0.55)" stroke-width="2.5"/>
+      <!-- 地板阳光/星光倒影 -->
+      <polygon points="104,228 376,228 424,360 56,360" fill="${lightTint}"/>
     ` : '';
 
     return `
-      <svg class="free-bg-svg" viewBox="0 0 360 240" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+      <svg class="free-bg-svg" viewBox="0 0 480 360" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
         <defs>
-          <linearGradient id="freeWinSky" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="${skyTop}"/><stop offset="100%" stop-color="${skyBot}"/>
+          <linearGradient id="grandSky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${skyTop}"/><stop offset="56%" stop-color="${skyMid}"/><stop offset="100%" stop-color="${skyBot}"/>
           </linearGradient>
+          <linearGradient id="grandWallGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${esc(wall)}"/><stop offset="100%" stop-color="${esc(wall)}" stop-opacity="0.92"/>
+          </linearGradient>
+          <radialGradient id="chandelierGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#fde68a" stop-opacity="0.65"/><stop offset="100%" stop-color="#fde68a" stop-opacity="0"/>
+          </radialGradient>
         </defs>
-        <rect x="0" y="0" width="360" height="156" fill="${esc(wall)}"/>
-        <rect x="0" y="156" width="360" height="84" fill="${esc(floor)}"/>
-        <line x1="0" y1="156" x2="360" y2="156" stroke="rgba(148,116,96,0.28)" stroke-width="3"/>
+
+        <!-- 挑高建筑墙面 + 左右立柱透视 -->
+        <rect x="0" y="0" width="480" height="232" fill="url(#grandWallGrad)"/>
+        <polygon points="0,0 52,22 52,232 0,256" fill="rgba(148,116,96,0.09)"/>
+        <polygon points="480,0 428,22 428,232 480,256" fill="rgba(148,116,96,0.09)"/>
+        <!-- 屋顶木梁 -->
+        <rect x="0" y="0" width="480" height="14" fill="rgba(180,138,108,0.22)"/>
+
+        <!-- 宽阔木地板 + 踢脚线 + 透视拼接纹 -->
+        <rect x="0" y="232" width="480" height="128" fill="${esc(floor)}"/>
+        <rect x="0" y="226" width="480" height="8" fill="#ffffff" opacity="0.82"/>
+        <line x1="0" y1="234" x2="480" y2="234" stroke="rgba(120,88,64,0.25)" stroke-width="2"/>
+        <g stroke="rgba(120,88,64,0.12)" stroke-width="1.4">
+          <line x1="120" y1="234" x2="40" y2="360"/><line x1="200" y1="234" x2="164" y2="360"/>
+          <line x1="280" y1="234" x2="316" y2="360"/><line x1="360" y1="234" x2="440" y2="360"/>
+          <line x1="0" y1="274" x2="480" y2="274"/><line x1="0" y1="316" x2="480" y2="316"/>
+        </g>
+
         ${windowMarkup}
+
+        <!-- 顶部暖光水晶吊灯 -->
+        <circle cx="240" cy="48" r="42" fill="url(#chandelierGlow)"/>
+        <line x1="240" y1="0" x2="240" y2="36" stroke="#b48a6c" stroke-width="2.2"/>
+        <path d="M222 40 Q240 28 258 40 Z" fill="#fef3c7" stroke="#d97706" stroke-width="1.6"/>
+        <circle cx="240" cy="44" r="5" fill="#fde047"/>
       </svg>
     `;
   }
 
   // ==================== 调用 DeepSeek 实时生成摆件 / 场景 ====================
   async function callDeepSeekSvg(systemPrompt, userPrompt) {
-    const cfg = window.BunnyAI?.getApiConfig ? window.BunnyAI.getApiConfig() : { apiKey: '', baseUrl: 'https://api.deepseek.com', model: 'deepseek-chat' };
+    const cfg = window.BunnyAI?.getApiConfig ? window.BunnyAI.getApiConfig() : { apiKey: '', baseUrl: 'https://api.deepseek.com', model: 'deepseek-chat', proxyUrl: 'https://penguin-sheep-2423.netlify.app/.netlify/functions/ai-chat' };
     const payload = {
       model: cfg.model || 'deepseek-chat',
       messages: [
@@ -230,14 +272,14 @@
         body: JSON.stringify(payload),
       });
     } else {
-      res = await fetch('/api/ai/chat', {
+      res = await fetch(cfg.proxyUrl || 'https://penguin-sheep-2423.netlify.app/.netlify/functions/ai-chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
     }
-    const json = await res.json();
-    if (!res.ok) throw new Error(json?.error?.message || json?.error || '请先在「🤖 懂我们 → 🧠 记忆/Key」里填入 DeepSeek API Key');
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json?.error?.message || json?.error || `AI 暂不可用 (${res.status})`);
     return json?.choices?.[0]?.message?.content || '';
   }
 
@@ -791,6 +833,14 @@
   function initHome() {
     renderHome();
     initDoodleCanvas();
+
+    // 沉浸全屏看小屋开关
+    $('btnHomeFullscreen')?.addEventListener('click', () => {
+      const card = document.querySelector('.free-home-card');
+      if (!card) return;
+      const on = card.classList.toggle('grand-fullscreen');
+      $('btnHomeFullscreen').textContent = on ? '↙ 退出全屏' : '⛶ 全屏';
+    });
 
     // 重命名当前房间
     $('btnRenameHome')?.addEventListener('click', () => {

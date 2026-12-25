@@ -1,4 +1,4 @@
-const CACHE_NAME = 'penguin-sheep-v7';
+const CACHE_NAME = 'penguin-sheep-v8';
 const SHELL_ASSETS = [
   './',
   './index.html',

@@ -814,9 +814,21 @@ body.theme-snow        { --bg-top: #e0f2fe; --bg-mid: #f8fafc; --bg-bot: #fff1f2
   background: #fffaf6;
 }
 .free-stage {
-  position: relative; width: 100%; aspect-ratio: 3 / 2;
+  position: relative; width: 100%; aspect-ratio: 4 / 3; min-height: 300px;
   overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none;
 }
+.free-home-card { padding: 13px; }
+.free-home-card.grand-fullscreen {
+  position: fixed; inset: 0; z-index: 2500; margin: 0; border-radius: 0; border: none;
+  background: #fff8f5; display: flex; flex-direction: column; overflow-y: auto;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 12px calc(18px + var(--safe-bottom));
+}
+.free-home-card.grand-fullscreen .free-stage-wrap { flex: 1; display: flex; min-height: 58dvh; }
+.free-home-card.grand-fullscreen .free-stage { height: 100%; aspect-ratio: auto; min-height: 58dvh; }
+.home-more-details { padding: 12px 15px; }
+.home-more-details summary { font-size: 13px; font-weight: 800; color: var(--text-sub); cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+.home-more-details summary::after { content: "▾"; font-size: 14px; }
+.home-more-details[open] summary::after { content: "▴"; }
 .free-bg-layer { position: absolute; inset: 0; z-index: 0; }
 .free-bg-svg, .free-bg-ai, .free-bg-ai svg, .free-bg-photo { width: 100%; height: 100%; display: block; object-fit: cover; }
 .free-items-layer { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
@@ -986,3 +998,36 @@ body.theme-snow        { --bg-top: #e0f2fe; --bg-mid: #f8fafc; --bg-bot: #fff1f2
 .perspective-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; background: rgba(255,255,255,0.8); border: 1.5px solid #bfdbfe; border-radius: 18px; padding: 4px; }
 .perspective-seg button { border: none; background: transparent; padding: 8px 4px; border-radius: 14px; font-size: 12px; font-weight: 800; color: var(--text-sub); cursor: pointer; }
 .perspective-seg button.active { background: linear-gradient(135deg, #3b82f6, #f472b6); color: #fff; }
+
+/* ==================== V8 新增：未连入对方变暗 + 踢出按钮 + 歌单删除/悬浮条关闭 ==================== */
+.partner-offline {
+  filter: grayscale(0.92) brightness(0.76);
+  opacity: 0.62;
+  transition: filter 0.45s ease, opacity 0.45s ease;
+}
+.db-side, .dw-box { transition: filter 0.45s ease, opacity 0.45s ease; }
+.partner-offline-tag {
+  margin-top: 3px; font-size: 10px; font-weight: 800;
+  padding: 2px 8px; border-radius: 999px;
+  background: rgba(15, 23, 42, 0.42); color: #e2e8f0;
+}
+.danger-pill-btn {
+  padding: 11px; border-radius: 16px; border: 1.5px solid #fecdd3;
+  background: #fff1f2; color: #e11d48; font-size: 13px; font-weight: 800; cursor: pointer;
+}
+.track-del-btn {
+  border: none; background: #fff1f2; color: #e11d48;
+  width: 28px; height: 28px; border-radius: 50%; font-size: 13px;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0;
+}
+.restore-builtin-btn {
+  margin-top: 4px; border: 1px dashed #cbd5e1; background: transparent;
+  color: var(--text-sub); font-size: 11.5px; font-weight: 700;
+  padding: 6px; border-radius: 10px; cursor: pointer; width: 100%;
+}
+.af-btns { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.af-close {
+  width: 24px; height: 24px; border-radius: 50%; border: none;
+  background: rgba(255,255,255,0.18); color: #fff; font-size: 12px;
+  cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+}

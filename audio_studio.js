@@ -1,7 +1,8 @@
 (() => {
   'use strict';
 
-  // ==================== 企鹅与小羊首页黑胶音乐盒（V4纯净版：已移除白噪音，专注歌曲播放与自动播） ====================
+  // ==================== 企鹅与小羊首页黑胶音乐盒 V8 ====================
+  // 新增：支持最高 25MB 歌曲 700KB 分片跨网同步 + 任意曲目含内置歌曲均可删除 + 悬浮条可关闭/不遮挡首页
   const BUILTIN_MELODIES = [
     {
       id: 'builtin_lullaby',
@@ -20,6 +21,7 @@
   const DB_NAME = 'penguin_sheep_music_v3';
   const STORE_NAME = 'tracks';
   const LS_MUSIC = 'penguin_sheep_music_cfg_v4';
+  const MAX_SONG_MB = 25;
 
   function loadCfg() {
     try { return JSON.parse(localStorage.getItem(LS_MUSIC) || '{}'); } catch { return {}; }
@@ -31,6 +33,8 @@
         musicVol: st.musicVol,
         activeId: st.currentTrackId,
         sharedLinks: st.sharedLinks,
+        hiddenBuiltins: st.hiddenBuiltins,
+        deletedIds: st.deletedIds,
       }));
     } catch {}
   }
@@ -43,6 +47,10 @@
     blobUrl: null,
     localTracks: [],
     sharedLinks: Array.isArray(saved.sharedLinks) ? saved.sharedLinks : [],
+    hiddenBuiltins: Array.isArray(saved.hiddenBuiltins) ? saved.hiddenBuiltins : [],
+    deletedIds: Array.isArray(saved.deletedIds) ? saved.deletedIds : [],
+    downloadingIds: new Set(),
+    syncProgressText: '',
     currentTrackId: saved.activeId || 'builtin_lullaby',
     isMusicPlaying: false,
     autoPlay: saved.autoPlay !== false,
@@ -51,6 +59,8 @@
     melodyStep: 0,
     waitingFirstGesture: false,
     isSeeking: false,
+    floatDismissed: false,
+    activeTab: 'viewCouple',
   };
 
   const $ = id => document.getElementById(id);
@@ -81,37 +91,21 @@
     el.loop = true;
     el.volume = st.musicVol;
 
-    el.addEventListener('playing', () => {
-      st.isMusicPlaying = true;
-      st.waitingFirstGesture = false;
-      syncMusicUI();
-    });
-    el.addEventListener('pause', () => {
-      if (!st.melodyTimer) {
-        st.isMusicPlaying = false;
-        syncMusicUI();
-      }
-    });
+    el.addEventListener('playing', () => { st.isMusicPlaying = true; st.waitingFirstGesture = false; syncMusicUI(); });
+    el.addEventListener('pause', () => { if (!st.melodyTimer) { st.isMusicPlaying = false; syncMusicUI(); } });
     el.addEventListener('timeupdate', () => {
       if (st.isSeeking || !el.duration) return;
       if ($('audioCurTime')) $('audioCurTime').textContent = fmtSec(el.currentTime);
       if ($('audioDurTime')) $('audioDurTime').textContent = fmtSec(el.duration);
       if ($('audioSeekBar')) $('audioSeekBar').value = Math.round((el.currentTime / el.duration) * 100);
     });
-    el.addEventListener('loadedmetadata', () => {
-      if ($('audioDurTime')) $('audioDurTime').textContent = fmtSec(el.duration);
-    });
+    el.addEventListener('loadedmetadata', () => { if ($('audioDurTime')) $('audioDurTime').textContent = fmtSec(el.duration); });
     el.addEventListener('error', () => {
       const code = el.error ? el.error.code : 0;
       st.isMusicPlaying = false;
       syncMusicUI();
-      const reasons = {
-        1: '加载被中止',
-        2: '网络中断导致音频拉取失败',
-        3: '音频解码失败（可能是不支持的加密格式）',
-        4: '该音频格式不受当前浏览器支持，请使用标准 MP3 / M4A / WAV',
-      };
-      if (window.BunnyBridge) window.BunnyBridge.toast('🎵 无法播放：' + (reasons[code] || '请换标准 MP3/M4A 音频'));
+      const reasons = { 1: '加载中止', 2: '网络拉取失败', 3: '解码失败', 4: '不支持此音频格式，请用 MP3/M4A/WAV' };
+      window.BunnyBridge?.toast('🎵 无法播放：' + (reasons[code] || '请换标准 MP3/M4A'));
     });
 
     document.body.appendChild(el);
@@ -120,10 +114,7 @@
   }
 
   function stopBuiltinMelody() {
-    if (st.melodyTimer) {
-      clearInterval(st.melodyTimer);
-      st.melodyTimer = null;
-    }
+    if (st.melodyTimer) { clearInterval(st.melodyTimer); st.melodyTimer = null; }
   }
 
   async function playBuiltinMelody(melody) {
@@ -131,40 +122,28 @@
     if (st.audioEl) st.audioEl.pause();
     ensureAudioCtx();
     try { await st.ctx.resume(); } catch {}
-
-    if (st.ctx.state !== 'running') {
-      st.isMusicPlaying = false;
-      st.waitingFirstGesture = true;
-      syncMusicUI();
-      return;
-    }
+    if (st.ctx.state !== 'running') { st.isMusicPlaying = false; st.waitingFirstGesture = true; syncMusicUI(); return; }
 
     const intervalMs = Math.round((60 / melody.bpm) * 1000);
     st.melodyStep = 0;
-
     const triggerNote = () => {
       if (!st.ctx || st.ctx.state !== 'running') return;
       const freq = melody.notes[st.melodyStep % melody.notes.length];
       st.melodyStep++;
       const now = st.ctx.currentTime;
-      const osc = st.ctx.createOscillator();
-      const osc2 = st.ctx.createOscillator();
-      const gain = st.ctx.createGain();
+      const osc = st.ctx.createOscillator(), osc2 = st.ctx.createOscillator(), gain = st.ctx.createGain(), g2 = st.ctx.createGain();
       osc.type = 'sine'; osc.frequency.setValueAtTime(freq, now);
       osc2.type = 'triangle'; osc2.frequency.setValueAtTime(freq * 2, now);
-      const g2 = st.ctx.createGain(); g2.gain.value = 0.08;
+      g2.gain.value = 0.08;
       osc2.connect(g2); g2.connect(gain); osc.connect(gain); gain.connect(st.masterGain);
-
       const peak = 0.16 * st.musicVol;
       gain.gain.setValueAtTime(0.0001, now);
       gain.gain.exponentialRampToValueAtTime(Math.max(0.001, peak), now + 0.03);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.45);
-      osc.start(now); osc2.start(now);
-      osc.stop(now + 1.5); osc2.stop(now + 1.5);
+      osc.start(now); osc2.start(now); osc.stop(now + 1.5); osc2.stop(now + 1.5);
     };
 
-    st.isMusicPlaying = true;
-    st.waitingFirstGesture = false;
+    st.isMusicPlaying = true; st.waitingFirstGesture = false;
     if ($('audioCurTime')) $('audioCurTime').textContent = 'LIVE';
     if ($('audioDurTime')) $('audioDurTime').textContent = '∞';
     if ($('audioSeekBar')) $('audioSeekBar').value = 50;
@@ -174,30 +153,35 @@
   }
 
   function getAllTracks() {
+    const builtins = BUILTIN_MELODIES
+      .filter(m => !st.hiddenBuiltins.includes(m.id))
+      .map(m => ({ id: m.id, name: m.name, kind: 'builtin', melody: m }));
     return [
-      ...st.localTracks.map(t => ({ id: t.id, name: t.name, kind: 'local', mime: t.mime, buffer: t.buffer })),
+      ...st.localTracks.map(t => ({ id: t.id, name: t.name, kind: 'local', mime: t.mime, buffer: t.buffer, cloudChunks: t.cloudChunks || 0 })),
       ...st.sharedLinks.map(t => ({ id: t.id, name: t.name, kind: 'link', url: t.url, by: t.by })),
-      ...BUILTIN_MELODIES.map(m => ({ id: m.id, name: m.name, kind: 'builtin', melody: m })),
+      ...builtins,
     ];
   }
 
   function getCurrentTrack() {
     const all = getAllTracks();
-    return all.find(t => t.id === st.currentTrackId) || all[0];
+    return all.find(t => t.id === st.currentTrackId) || all[0] || null;
   }
 
   async function playTrackById(id, isAutoAttempt = false) {
     const all = getAllTracks();
     const trk = all.find(t => t.id === id) || all[0];
-    if (!trk) return;
-
-    st.currentTrackId = trk.id;
-    saveCfg();
-
-    if (trk.kind === 'builtin') {
-      await playBuiltinMelody(trk.melody);
+    if (!trk) {
+      pauseAudio();
+      if (!isAutoAttempt) window.BunnyBridge?.toast('歌单还是空的，点 🎶 导入喜欢的歌吧~');
       return;
     }
+
+    st.currentTrackId = trk.id;
+    if (!isAutoAttempt) st.floatDismissed = false;
+    saveCfg();
+
+    if (trk.kind === 'builtin') { await playBuiltinMelody(trk.melody); return; }
 
     stopBuiltinMelody();
     const el = ensureAudioEl();
@@ -205,7 +189,7 @@
 
     if (trk.kind === 'local') {
       if (!trk.buffer || !(trk.buffer.byteLength > 0)) {
-        if (window.BunnyBridge) window.BunnyBridge.toast('这首歌缓存为空，请重新导入一次~');
+        window.BunnyBridge?.toast('这首歌缓存为空，请重新导入一次~');
         return;
       }
       if (st.blobUrl) { URL.revokeObjectURL(st.blobUrl); st.blobUrl = null; }
@@ -219,39 +203,26 @@
 
     try {
       await el.play();
-      st.isMusicPlaying = true;
-      st.waitingFirstGesture = false;
-      if ('mediaSession' in navigator) {
-        navigator.mediaSession.metadata = new MediaMetadata({ title: trk.name, artist: '企鹅与小羊 · 双城BGM' });
-      }
-      if (!isAutoAttempt && window.BunnyBridge) {
-        window.BunnyBridge.shareNowPlaying(trk.name);
-      }
+      st.isMusicPlaying = true; st.waitingFirstGesture = false;
+      if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: trk.name, artist: '企鹅与小羊 · 双城BGM' });
+      if (!isAutoAttempt) window.BunnyBridge?.shareNowPlaying(trk.name);
     } catch (err) {
       st.isMusicPlaying = false;
       if (err && err.name === 'NotAllowedError') st.waitingFirstGesture = true;
-      else if (!isAutoAttempt && window.BunnyBridge) window.BunnyBridge.toast('请使用标准 MP3/M4A/WAV 格式（非网易云.ncm/QQ.qmc）');
+      else if (!isAutoAttempt) window.BunnyBridge?.toast('请使用标准 MP3/M4A/WAV 格式（非加密 .ncm/.qmc）');
     }
     syncMusicUI();
   }
 
   function togglePlayPause() {
-    if (st.isMusicPlaying) {
-      stopBuiltinMelody();
-      if (st.audioEl) st.audioEl.pause();
-      st.isMusicPlaying = false;
-      st.waitingFirstGesture = false;
-      syncMusicUI();
-    } else {
-      playTrackById(st.currentTrackId, false);
-    }
+    if (st.isMusicPlaying) pauseAudio();
+    else playTrackById(st.currentTrackId, false);
   }
 
   function pauseAudio() {
     stopBuiltinMelody();
     if (st.audioEl) st.audioEl.pause();
-    st.isMusicPlaying = false;
-    st.waitingFirstGesture = false;
+    st.isMusicPlaying = false; st.waitingFirstGesture = false;
     syncMusicUI();
   }
 
@@ -293,76 +264,123 @@
       const db = await openMusicDb();
       const tx = db.transaction(STORE_NAME, 'readonly');
       const req = tx.objectStore(STORE_NAME).getAll();
-      st.localTracks = await new Promise((res, rej) => {
-        req.onsuccess = () => res(req.result || []);
-        req.onerror = () => rej(req.error);
-      });
+      st.localTracks = await new Promise((res, rej) => { req.onsuccess = () => res(req.result || []); req.onerror = () => rej(req.error); });
     } catch { st.localTracks = []; }
     syncMusicUI();
   }
 
-  function arrayBufferToBase64(buf) {
-    const bytes = new Uint8Array(buf);
-    let bin = '';
-    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
-    return btoa(bin);
+  function exportManifest() {
+    return st.localTracks
+      .filter(t => t.cloudChunks > 0)
+      .map(t => ({ id: t.id, name: t.name, mime: t.mime, chunks: t.cloudChunks, size: t.buffer?.byteLength || 0, addedAt: t.addedAt || Date.now() }));
   }
 
-  function base64ToArrayBuffer(b64) {
-    const bin = atob(b64);
-    const bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    return bytes.buffer;
+  async function uploadTrackToCloud(item) {
+    if (!window.BunnySync || !window.BunnySync.isConnected()) return;
+    const sizeMb = (item.buffer.byteLength / (1024 * 1024)).toFixed(1);
+    st.syncProgressText = `☁️ 正在把《${item.name}》(${sizeMb}MB) 同步给 TA 0%...`;
+    syncMusicUI();
+    try {
+      const info = await window.BunnySync.uploadBinaryChunked('aud_' + item.id, item.buffer, pct => {
+        st.syncProgressText = `☁️ 同步《${item.name}》给 TA：${pct}%`;
+        syncMusicUI();
+      });
+      if (info && info.totalChunks) {
+        item.cloudChunks = info.totalChunks;
+        await saveBufferTrack(item);
+        window.BunnyBridge?.publish('bgm_chunked_add', {
+          id: item.id, name: item.name, mime: item.mime, chunks: info.totalChunks, size: info.totalBytes,
+        });
+        window.BunnyBridge?.publish('bgm_manifest_sync', { list: exportManifest() });
+        st.syncProgressText = '';
+        syncMusicUI();
+        window.BunnyBridge?.toast(`🎵 《${item.name}》(${sizeMb}MB) 已云同步给 TA，TA 打开自动下载播放！`);
+      }
+    } catch (err) {
+      st.syncProgressText = '';
+      syncMusicUI();
+      window.BunnyBridge?.toast(`⚠️ 歌曲上传同步中断：${err.message || '请检查网络重试'}`);
+    }
+  }
+
+  async function downloadCloudTrack(meta) {
+    if (!meta || !meta.id || !meta.chunks) return;
+    if (st.deletedIds.includes(meta.id)) return;
+    if (st.localTracks.some(t => t.id === meta.id) || st.downloadingIds.has(meta.id)) return;
+    if (!window.BunnySync || !window.BunnySync.isConnected()) return;
+
+    st.downloadingIds.add(meta.id);
+    st.syncProgressText = `☁️ 正在接收 TA 分享的《${meta.name}》0%...`;
+    syncMusicUI();
+    try {
+      const buffer = await window.BunnySync.downloadBinaryChunked('aud_' + meta.id, meta.chunks, pct => {
+        st.syncProgressText = `☁️ 接收《${meta.name}》：${pct}%`;
+        syncMusicUI();
+      });
+      if (buffer && buffer.byteLength > 0) {
+        const item = {
+          id: meta.id, name: meta.name || 'TA 分享的歌 💕', mime: meta.mime || 'audio/mpeg',
+          buffer, cloudChunks: meta.chunks, addedAt: meta.addedAt || Date.now(),
+        };
+        await saveBufferTrack(item);
+        st.localTracks.unshift(item);
+        st.currentTrackId = item.id;
+        saveCfg();
+        st.syncProgressText = '';
+        syncMusicUI();
+        if (st.autoPlay) playTrackById(item.id, true);
+        window.BunnyBridge?.toast(`🎵 已收到 TA 同步的《${item.name}》！`);
+      }
+    } catch {
+      st.syncProgressText = '';
+      syncMusicUI();
+    } finally {
+      st.downloadingIds.delete(meta.id);
+    }
   }
 
   async function addLocalFiles(fileList) {
     if (!fileList || !fileList.length) return;
-    let lastAdded = null, added = 0;
+    let lastAdded = null;
 
     for (const file of Array.from(fileList)) {
       const ext = (file.name.split('.').pop() || '').toLowerCase();
       if (['ncm', 'qmc0', 'qmc3', 'qmcflac', 'mgg', 'kgm'].includes(ext)) {
-        if (window.BunnyBridge) window.BunnyBridge.toast(`❌ ${file.name} 是加密音乐格式，请先转为标准 MP3 再导入`);
+        window.BunnyBridge?.toast(`❌ ${file.name} 是加密格式，请转成标准 MP3 再导入`);
         continue;
       }
-      if (file.size > 40 * 1024 * 1024) {
-        if (window.BunnyBridge) window.BunnyBridge.toast(`文件 ${file.name} 超过 40MB，已跳过`);
+      if (file.size > MAX_SONG_MB * 1024 * 1024) {
+        window.BunnyBridge?.toast(`文件 ${file.name} 超过 ${MAX_SONG_MB}MB，请压缩成 MP3 后导入`);
         continue;
       }
       const buffer = await file.arrayBuffer();
       const item = {
-        id: 'trk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        id: 'trk_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
         name: file.name.replace(/\.[^.]+$/, ''),
         mime: guessAudioMime(file.name, file.type),
         buffer,
+        cloudChunks: 0,
         addedAt: Date.now(),
       };
       st.localTracks.unshift(item);
       lastAdded = item;
-      added++;
-      saveBufferTrack(item).catch(() => {});
+      await saveBufferTrack(item);
+      // 后台分片同步给对方（支持最大 25MB，包括 10MB+ 歌曲！）
+      uploadTrackToCloud(item);
     }
 
     if (lastAdded) {
       await playTrackById(lastAdded.id, false);
-      if (lastAdded.buffer.byteLength <= 3 * 1024 * 1024 && window.BunnyBridge) {
-        try {
-          window.BunnyBridge.publish('bgm_file_sync', {
-            id: lastAdded.id, name: lastAdded.name, mime: lastAdded.mime,
-            b64: arrayBufferToBase64(lastAdded.buffer),
-          });
-          window.BunnyBridge.toast(`🎵 已导入并同步给 TA，以后谁登录都会自动播放！`);
-          return;
-        } catch {}
+      if (!window.BunnySync?.isConnected()) {
+        window.BunnyBridge?.toast(`🎵 已导入《${lastAdded.name}》（配对进房间后可自动同步给 TA）`);
       }
-      if (window.BunnyBridge) window.BunnyBridge.toast(`🎵 已导入 ${added} 首歌并开始播放！（>3MB 仅存本机，大歌请贴音频直链双人共享）`);
     }
   }
 
   function addSharedMusicLink(name, url, fromRemote = false, by = '') {
     const cleanUrl = (url || '').trim();
     if (!cleanUrl || !/^https?:\/\//i.test(cleanUrl)) {
-      if (!fromRemote && window.BunnyBridge) window.BunnyBridge.toast('请输入 http:// 或 https:// 开头的音频直链');
+      if (!fromRemote) window.BunnyBridge?.toast('请输入 http:// 或 https:// 开头的音频直链');
       return;
     }
     const item = {
@@ -376,51 +394,56 @@
       st.sharedLinks = st.sharedLinks.slice(0, 12);
     }
     st.currentTrackId = item.id;
-    saveCfg();
-    syncMusicUI();
-
+    saveCfg(); syncMusicUI();
     if (!fromRemote) {
       playTrackById(item.id, false);
-      if (window.BunnyBridge) {
-        window.BunnyBridge.publish('bgm_link_add', item);
-        window.BunnyBridge.toast('🎶 共享歌曲已同步给 TA，TA 打开首页也会自动播放！');
-      }
+      window.BunnyBridge?.publish('bgm_link_add', item);
+      window.BunnyBridge?.toast('🎶 共享链接已同步给 TA！');
     } else if (st.autoPlay) {
       playTrackById(item.id, true);
     }
   }
 
-  async function deleteTrack(id) {
-    if (st.currentTrackId === id) {
-      pauseAudio();
-      st.currentTrackId = 'builtin_lullaby';
-    }
-    if (id.startsWith('lnk_')) {
+  async function deleteTrack(id, fromRemote = false) {
+    if (st.currentTrackId === id) pauseAudio();
+
+    if (id.startsWith('builtin_')) {
+      if (!st.hiddenBuiltins.includes(id)) st.hiddenBuiltins.push(id);
+      saveCfg();
+    } else if (id.startsWith('lnk_')) {
       st.sharedLinks = st.sharedLinks.filter(x => x.id !== id);
       saveCfg();
-      if (window.BunnyBridge) window.BunnyBridge.publish('bgm_link_del', { id });
+      if (!fromRemote) window.BunnyBridge?.publish('bgm_link_del', { id });
     } else if (id.startsWith('trk_')) {
       st.localTracks = st.localTracks.filter(x => x.id !== id);
+      if (!st.deletedIds.includes(id)) st.deletedIds.push(id);
+      saveCfg();
       try {
         const db = await openMusicDb();
         const tx = db.transaction(STORE_NAME, 'readwrite');
         tx.objectStore(STORE_NAME).delete(id);
       } catch {}
+      if (!fromRemote) {
+        window.BunnyBridge?.publish('bgm_track_del', { id });
+        window.BunnyBridge?.publish('bgm_manifest_sync', { list: exportManifest() });
+      }
     }
+
+    const remain = getAllTracks();
+    st.currentTrackId = remain[0] ? remain[0].id : '';
+    saveCfg();
     syncMusicUI();
+    if (!fromRemote) window.BunnyBridge?.toast('🗑️ 已从歌单删除该歌曲');
   }
 
   function syncMusicUI() {
     const cur = getCurrentTrack();
-    if ($('homeVinylTitle')) $('homeVinylTitle').textContent = cur ? cur.name : '点🎶导入歌曲';
+    if ($('homeVinylTitle')) $('homeVinylTitle').textContent = cur ? cur.name : '歌单为空 · 点 🎶 导入歌曲';
     if ($('homeVinylSub')) {
-      if (st.isMusicPlaying) {
-        $('homeVinylSub').textContent = cur && cur.kind === 'link' ? '💕 双人共享 BGM 播放中' : '🎵 正在温柔循环播放...';
-      } else if (st.waitingFirstGesture) {
-        $('homeVinylSub').textContent = '✨ 轻点屏幕任意处或点 ▶ 立即自动播';
-      } else {
-        $('homeVinylSub').textContent = st.autoPlay ? '已开启谁登都自动播 · 点 ▶ 播放' : '已暂停';
-      }
+      if (st.syncProgressText) $('homeVinylSub').textContent = st.syncProgressText;
+      else if (st.isMusicPlaying) $('homeVinylSub').textContent = cur && cur.kind === 'local' && cur.cloudChunks ? '💕 已双人云同步 · 温柔循环中' : '🎵 正在温柔循环播放...';
+      else if (st.waitingFirstGesture) $('homeVinylSub').textContent = '✨ 轻点屏幕任意处或点 ▶ 立即自动播';
+      else $('homeVinylSub').textContent = cur ? (st.autoPlay ? '已开启谁登都自动播 · 点 ▶ 播放' : '已暂停') : '点击右侧 🎶 导入你们喜欢的歌';
     }
     if ($('btnHomePlayPause')) $('btnHomePlayPause').textContent = st.isMusicPlaying ? '⏸' : '▶';
     if ($('homeVinylDisc')) $('homeVinylDisc').classList.toggle('spinning', st.isMusicPlaying);
@@ -429,45 +452,54 @@
     const host = $('homeTrackList');
     if (host) {
       const all = getAllTracks();
-      host.innerHTML = all.map(t => {
+      const rows = all.map(t => {
         const active = t.id === st.currentTrackId && st.isMusicPlaying;
-        const tag = t.kind === 'local' ? '已导入' : (t.kind === 'link' ? '双人共享' : '内置');
+        const tag = t.kind === 'local' ? (t.cloudChunks ? '已云同步' : '本地') : (t.kind === 'link' ? '直链共享' : '内置');
         return `
           <div class="track-row ${active ? 'playing' : ''}" data-tid="${t.id}">
             <button type="button" class="track-play-btn" data-act="play">${active ? '⏸' : '▶'}</button>
             <span class="track-name">${esc(t.name)}</span>
             <span class="track-kind">${tag}</span>
-            ${t.kind !== 'builtin' ? '<button type="button" class="wish-del" data-act="del" title="删除">✕</button>' : ''}
+            <button type="button" class="track-del-btn" data-act="del" title="删除歌曲">🗑️</button>
           </div>
         `;
       }).join('');
+      const restoreBtn = st.hiddenBuiltins.length
+        ? `<button type="button" class="restore-builtin-btn" id="btnRestoreBuiltins">↺ 恢复已删除的内置八音盒</button>` : '';
+      host.innerHTML = (rows || '<div class="wish-empty-hint">歌单空空的，点上方「+ 导入歌曲」吧~</div>') + restoreBtn;
+
       host.querySelectorAll('.track-row').forEach(row => {
         const tid = row.dataset.tid;
         row.querySelector('[data-act="play"]').addEventListener('click', () => {
           if (tid === st.currentTrackId && st.isMusicPlaying) togglePlayPause();
           else playTrackById(tid, false);
         });
-        const delBtn = row.querySelector('[data-act="del"]');
-        if (delBtn) delBtn.addEventListener('click', () => deleteTrack(tid));
+        row.querySelector('[data-act="del"]').addEventListener('click', () => deleteTrack(tid, false));
+      });
+      $('btnRestoreBuiltins')?.addEventListener('click', () => {
+        st.hiddenBuiltins = [];
+        saveCfg();
+        if (!st.currentTrackId) st.currentTrackId = BUILTIN_MELODIES[0].id;
+        syncMusicUI();
       });
     }
 
+    // 悬浮音频条：首页已有大黑胶播放器时不重复显示；其他页播放时才显示；点 ✕ 可手动关掉悬浮条
     const bar = $('audioFloatBar');
     if (bar) {
-      bar.classList.toggle('show', st.isMusicPlaying);
-      if (st.isMusicPlaying && $('audioFloatText')) {
+      const shouldShow = st.isMusicPlaying && !st.floatDismissed && st.activeTab !== 'viewCouple';
+      bar.classList.toggle('show', shouldShow);
+      if (shouldShow && $('audioFloatText')) {
         $('audioFloatText').textContent = `🎵 ${cur ? cur.name : '音乐播放中'}`;
       }
     }
   }
 
   function setupAutoPlayUnlock() {
-    if (!st.autoPlay) return;
+    if (!st.autoPlay || !getCurrentTrack()) return;
     playTrackById(st.currentTrackId, true);
     const onFirstGesture = () => {
-      if (st.autoPlay && st.waitingFirstGesture && !st.isMusicPlaying) {
-        playTrackById(st.currentTrackId, false);
-      }
+      if (st.autoPlay && st.waitingFirstGesture && !st.isMusicPlaying) playTrackById(st.currentTrackId, false);
       window.removeEventListener('pointerdown', onFirstGesture, true);
       window.removeEventListener('touchstart', onFirstGesture, true);
     };
@@ -480,18 +512,10 @@
     const p = evt.payload || {};
     if (evt.type === 'bgm_link_add' && p.url) { addSharedMusicLink(p.name, p.url, true, p.by); return true; }
     if (evt.type === 'bgm_link_del' && p.id) { st.sharedLinks = st.sharedLinks.filter(x => x.id !== p.id); saveCfg(); syncMusicUI(); return true; }
-    if (evt.type === 'bgm_file_sync' && p.id && p.b64) {
-      if (!st.localTracks.some(x => x.id === p.id)) {
-        try {
-          const item = { id: p.id, name: p.name || 'TA分享的歌 💕', mime: p.mime || 'audio/mpeg', buffer: base64ToArrayBuffer(p.b64), addedAt: Date.now() };
-          await saveBufferTrack(item);
-          st.localTracks.unshift(item);
-          st.currentTrackId = item.id;
-          saveCfg(); syncMusicUI();
-          if (st.autoPlay) playTrackById(item.id, true);
-          if (window.BunnyBridge) window.BunnyBridge.toast(`🎵 TA 导入了《${item.name}》，已同步到你的首页音乐盒！`);
-        } catch {}
-      }
+    if (evt.type === 'bgm_track_del' && p.id) { await deleteTrack(p.id, true); return true; }
+    if (evt.type === 'bgm_chunked_add' && p.id && p.chunks) { downloadCloudTrack(p); return true; }
+    if (evt.type === 'bgm_manifest_sync' && Array.isArray(p.list)) {
+      for (const m of p.list) downloadCloudTrack(m);
       return true;
     }
     return false;
@@ -499,11 +523,11 @@
 
   async function initAudioStudio() {
     await loadTracksFromDb();
-    if ($('inpHomeMusicFiles')) $('inpHomeMusicFiles').addEventListener('change', e => { addLocalFiles(e.target.files); e.target.value = ''; });
-    if ($('btnHomePlayPause')) $('btnHomePlayPause').addEventListener('click', togglePlayPause);
-    if ($('btnHomeNextTrack')) $('btnHomeNextTrack').addEventListener('click', playNextTrack);
-    if ($('btnTogglePlaylist')) $('btnTogglePlaylist').addEventListener('click', () => { $('homeMusicDrawer')?.classList.toggle('open'); });
-    if ($('chkAutoPlay')) $('chkAutoPlay').addEventListener('change', e => { st.autoPlay = e.target.checked; saveCfg(); syncMusicUI(); });
+    $('inpHomeMusicFiles')?.addEventListener('change', e => { addLocalFiles(e.target.files); e.target.value = ''; });
+    $('btnHomePlayPause')?.addEventListener('click', togglePlayPause);
+    $('btnHomeNextTrack')?.addEventListener('click', playNextTrack);
+    $('btnTogglePlaylist')?.addEventListener('click', () => { $('homeMusicDrawer')?.classList.toggle('open'); });
+    $('chkAutoPlay')?.addEventListener('change', e => { st.autoPlay = e.target.checked; saveCfg(); syncMusicUI(); });
     if ($('homeVolSlider')) {
       $('homeVolSlider').value = Math.round(st.musicVol * 100);
       $('homeVolSlider').addEventListener('input', e => { st.musicVol = Number(e.target.value) / 100; if (st.audioEl) st.audioEl.volume = st.musicVol; saveCfg(); });
@@ -516,14 +540,13 @@
         if (st.audioEl && st.audioEl.duration) st.audioEl.currentTime = (Number(e.target.value) / 100) * st.audioEl.duration;
       });
     }
-    if ($('btnAddMusicLink')) {
-      $('btnAddMusicLink').addEventListener('click', () => {
-        addSharedMusicLink($('inpMusicLinkName')?.value, $('inpMusicLinkUrl')?.value, false);
-        if ($('inpMusicLinkName')) $('inpMusicLinkName').value = '';
-        if ($('inpMusicLinkUrl')) $('inpMusicLinkUrl').value = '';
-      });
-    }
-    if ($('btnFloatStopAudio')) $('btnFloatStopAudio').addEventListener('click', pauseAudio);
+    $('btnAddMusicLink')?.addEventListener('click', () => {
+      addSharedMusicLink($('inpMusicLinkName')?.value, $('inpMusicLinkUrl')?.value, false);
+      if ($('inpMusicLinkName')) $('inpMusicLinkName').value = '';
+      if ($('inpMusicLinkUrl')) $('inpMusicLinkUrl').value = '';
+    });
+    $('btnFloatStopAudio')?.addEventListener('click', pauseAudio);
+    $('btnFloatCloseBar')?.addEventListener('click', () => { st.floatDismissed = true; syncMusicUI(); });
 
     syncMusicUI();
     setupAutoPlayUnlock();
@@ -535,6 +558,9 @@
     pause: pauseAudio,
     next: playNextTrack,
     getCurrentName: () => getCurrentTrack()?.name || '',
+    setActiveTab: tabId => { st.activeTab = tabId; syncMusicUI(); },
+    exportManifest,
+    syncPendingLocalTracks: () => { st.localTracks.filter(t => !t.cloudChunks).forEach(t => uploadTrackToCloud(t)); },
     applyRemoteEvent,
   };
 })();

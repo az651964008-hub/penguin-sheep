@@ -83,9 +83,10 @@
               <div class="db-diff" id="coupleTempDiff">温差 --°</div>
             </div>
 
-            <div class="db-side">
+            <div class="db-side partner-offline" id="partnerHeroSide">
               <div class="db-svg" id="couplePartnerAvatar"></div>
               <div class="db-name" id="couplePartnerName">小绵羊</div>
+              <span class="partner-offline-tag" id="partnerOfflineTag">等待 TA 加入</span>
               <button type="button" class="wx-status-pill partner" id="btnLikePartnerStatus" title="点赞 TA 的状态">
                 <span id="partnerWxStatusBadge">☁️ 等TA设状态</span>
                 <i class="wx-like-cnt" id="partnerLikeCount">🤍</i>
@@ -152,7 +153,7 @@
               <input type="range" id="homeVolSlider" min="0" max="100" value="78" />
             </div>
             <div class="shared-link-box">
-              <div class="slb-tip">💕 导入 ≤3MB 歌曲会自动云同步给对方；大文件可贴音频直链，两人打开都会自动播放同一首歌：</div>
+              <div class="slb-tip">💕 支持直接导入最高 <b>25MB</b> 歌曲自动分片云同步给 TA；歌单里任意曲目（含内置八音盒）均可随时删除：</div>
               <div class="slb-row">
                 <input type="text" id="inpMusicLinkName" maxlength="24" placeholder="歌名" />
                 <input type="text" id="inpMusicLinkUrl" placeholder="音频直链 https://...mp3" />
@@ -179,7 +180,7 @@
               <div class="dw-desc" id="dwMyDesc">加载中</div>
               <div class="dw-sub" id="dwMySub">湿度 --% · 晚霞 --分</div>
             </div>
-            <div class="dw-box partner">
+            <div class="dw-box partner partner-offline" id="partnerWeatherBox">
               <div class="dw-role"><span id="dwPtRoleIco">🐑</span> TA · <span id="dwPartnerCity">杭州市</span></div>
               <div class="dw-temp-row"><span class="dw-ico" id="dwPartnerIcon">⛅</span><strong class="dw-temp" id="dwPartnerTemp">--°</strong></div>
               <div class="dw-desc" id="dwPartnerDesc">加载中</div>
@@ -224,12 +225,13 @@
 
       <!-- ==================== Tab 2: 🏠 自由造梦小屋（零规则/全开放想象） ==================== -->
       <section class="tab-view" id="viewHome">
-        <!-- 房间切换栏 + 自由拖拽画布 -->
+        <!-- 房间切换栏 + 宏伟自由拖拽大画布 -->
         <div class="duo-card free-home-card">
           <div class="card-head">
             <div class="card-title"><span class="title-ico">🏠</span><span id="homeTitleText">我们的自由小屋</span></div>
-            <div style="display:flex;gap:6px;align-items:center;">
+            <div style="display:flex;gap:5px;align-items:center;">
               <span class="card-badge pink" id="homeItemCount">2 件灵感</span>
+              <button type="button" class="text-btn" id="btnHomeFullscreen">⛶ 全屏</button>
               <button type="button" class="text-btn" id="btnRenameHome">✏️ 改名</button>
             </div>
           </div>
@@ -354,32 +356,28 @@
           </div>
         </div>
 
-        <!-- 📜 共同造梦日志 -->
-        <div class="duo-card">
-          <div class="card-head"><div class="card-title"><span class="title-ico">📜</span>我们的造梦记录</div></div>
-          <div class="poke-feed" id="homeLogList"></div>
-        </div>
-
-        <!-- 🔐 共享约定：双方都同意才能互看彼此 -->
-        <div class="duo-card">
-          <div class="card-head">
-            <div class="card-title"><span class="title-ico">🔐</span>共享约定 · 彼此同意</div>
-            <span class="card-sub">双向勾选才生效</span>
+        <!-- 次要区折叠收纳，让「小家」页面绝对以宏伟小屋为主 -->
+        <details class="duo-card home-more-details">
+          <summary>📜 造梦记录 & 🔐 共享约定（展开设置）</summary>
+          <div style="margin-top:11px">
+            <div class="section-sub" style="margin-top:0">📜 我们的造梦记录</div>
+            <div class="poke-feed" id="homeLogList"></div>
+            <div class="section-sub" style="margin-top:14px">🔐 共享约定 · 双向勾选才生效</div>
+            <div class="consent-row">
+              <span>🌤️ 互相透视天气与奇观</span>
+              <input type="checkbox" id="chkConsentWeather" />
+            </div>
+            <div class="consent-row">
+              <span>💚 让对方看到我此刻在线逛哪里</span>
+              <input type="checkbox" id="chkConsentPresence" />
+            </div>
+            <div class="consent-row">
+              <span>🎡 趣玩共玩（转盘拍板等）</span>
+              <input type="checkbox" id="chkConsentFun" />
+            </div>
+            <div class="consent-status" id="consentStatusText">⏳ 待双方勾选</div>
           </div>
-          <div class="consent-row">
-            <span>🌤️ 互相透视天气与奇观</span>
-            <input type="checkbox" id="chkConsentWeather" />
-          </div>
-          <div class="consent-row">
-            <span>💚 让对方看到我此刻在线逛哪里</span>
-            <input type="checkbox" id="chkConsentPresence" />
-          </div>
-          <div class="consent-row">
-            <span>🎡 趣玩共玩（转盘拍板等）</span>
-            <input type="checkbox" id="chkConsentFun" />
-          </div>
-          <div class="consent-status" id="consentStatusText">⏳ 待双方勾选</div>
-        </div>
+        </details>
       </section>
 
       <!-- ==================== Tab 3: 🤖 懂我们的 AI ==================== -->
@@ -799,10 +797,13 @@
       </section>
     </main>
 
-    <!-- 悬浮迷你音频条 -->
+    <!-- 悬浮迷你音频条（仅非首页显示，支持静音暂停或直接关闭隐藏） -->
     <div class="audio-float-bar" id="audioFloatBar">
       <span class="af-text" id="audioFloatText">🎵 播放中</span>
-      <button type="button" class="af-stop" id="btnFloatStopAudio">静音</button>
+      <div class="af-btns">
+        <button type="button" class="af-stop" id="btnFloatStopAudio">暂停</button>
+        <button type="button" class="af-close" id="btnFloatCloseBar" title="隐藏悬浮条" aria-label="关闭悬浮条">✕</button>
+      </div>
     </div>
 
     <!-- 底部导航（首页 = 💕 我们） -->
@@ -851,8 +852,8 @@
       </div>
 
       <div class="form-group">
-        <label>DeepSeek API Key（只保存在本机/后端代理，绝不写死在公开源码中）</label>
-        <input type="password" id="inpAiKey" placeholder="粘贴 sk-xxxx（若已部署 Pages 后端代理可留空）" />
+        <label>DeepSeek API Key（✅ 已默认内置云端加密代理，留空即可直接畅聊；仅想换用自己的 Key 时才填）</label>
+        <input type="password" id="inpAiKey" placeholder="留空即自动使用已内置的 DeepSeek API ✨" />
       </div>
 
       <div class="form-row-2">
@@ -980,6 +981,7 @@
       <div class="setup-actions">
         <button type="button" class="primary-pill-btn" id="btnSaveCoupleSetup">💕 保存并立即联网同步</button>
         <button type="button" class="secondary-pill-btn" id="btnCopyInvite">🔗 复制专属邀请链接发给 TA</button>
+        <button type="button" class="danger-pill-btn" id="btnKickAndReinvite">🚫 踢出其他人并换锁重邀</button>
       </div>
     </div>
   </div>

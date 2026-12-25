@@ -44,7 +44,11 @@
   if (!data.consent) data.consent = { A: { weather: true, presence: true, fun: true }, B: { weather: true, presence: true, fun: true } };
 
   // 大容量照片记忆（IndexedDB 持久化 + 分页渲染 + 自动翻页相框）
-  let photos = []; // { id, thumb, full, caption, tag, city, weather, by, role, date, ts, comments:[] }
+  let photos = []; // { id, thumb, full, caption, tag, city, weather, by, role, date, ts }
+  let deletedPhotoIds = [];
+  try { deletedPhotoIds = JSON.parse(localStorage.getItem('ps_deleted_photos_v1') || '[]'); } catch {}
+  const saveDeletedPhotos = () => { try { localStorage.setItem('ps_deleted_photos_v1', JSON.stringify(deletedPhotoIds.slice(-200))); } catch {} };
+  const fetchingPhotoIds = new Set();
   let photoPage = 1;
   let photoFilter = '全部';
   let autoFlipTimer = null;
@@ -99,6 +103,47 @@
       const tx = db.transaction(PHOTO_STORE, 'readwrite');
       tx.objectStore(PHOTO_STORE).delete(id);
     } catch {}
+  }
+
+  function exportPhotoManifest() {
+    return photos.slice(0, 120).map(p => ({ id: p.id, ts: p.ts || 0 }));
+  }
+
+  async function syncMissingPhotosFromManifest(manifestList) {
+    if (!Array.isArray(manifestList) || !window.BunnySync?.getJsonBlob) return;
+    let added = 0;
+    for (const meta of manifestList) {
+      if (!meta || !meta.id) continue;
+      if (deletedPhotoIds.includes(meta.id)) continue;
+      if (photos.some(x => x.id === meta.id) || fetchingPhotoIds.has(meta.id)) continue;
+      fetchingPhotoIds.add(meta.id);
+      try {
+        const remotePhoto = await window.BunnySync.getJsonBlob('ph_' + meta.id);
+        if (remotePhoto && remotePhoto.id && !photos.some(x => x.id === remotePhoto.id)) {
+          photos.push(remotePhoto);
+          await putPhotoToDb(remotePhoto);
+          added++;
+        }
+      } catch {} finally {
+        fetchingPhotoIds.delete(meta.id);
+      }
+    }
+    if (added > 0) {
+      photos.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+      renderPhotos();
+      bridge()?.toast(`📸 已自动同步 TA 上传的 ${added} 张新照片记忆！`);
+    }
+  }
+
+  async function uploadLocalPhotosToCloud() {
+    if (!window.BunnySync?.isConnected?.()) return;
+    for (const p of photos.slice(0, 40)) {
+      if (!p.cloudSynced) {
+        const ok = await window.BunnySync.putJsonBlob('ph_' + p.id, p);
+        if (ok) { p.cloudSynced = true; await putPhotoToDb(p); }
+      }
+    }
+    emit('photo_manifest_sync', { list: exportPhotoManifest() });
   }
 
   function compressImageFile(file, maxEdge = 960, quality = 0.76, square = false) {
@@ -171,9 +216,11 @@
       node.querySelector('[data-act="del"]').addEventListener('click', e => {
         e.stopPropagation();
         photos = photos.filter(x => x.id !== pid);
+        if (!deletedPhotoIds.includes(pid)) { deletedPhotoIds.push(pid); saveDeletedPhotos(); }
         deletePhotoFromDb(pid);
         renderPhotos();
         emit('photo_del', { id: pid });
+        emit('photo_manifest_sync', { list: exportPhotoManifest() });
       });
       node.querySelector('[data-act="view"]').addEventListener('click', () => {
         const idx = list.findIndex(x => x.id === pid);
@@ -592,14 +639,22 @@
       renderFoodVoteCard();
       if (fromPartner && p.status === 'accepted' && bridge()) { bridge().hearts(14, ['🍽️', '🎉', '💕']); bridge().toast(`🎉 TA 拍板同意吃【${p.food}】啦！`); }
     } else if (evt.type === 'photo_add' && p.id) {
-      if (!photos.some(x => x.id === p.id)) {
-        photos.unshift(p);
-        putPhotoToDb(p);
-        renderPhotos();
-        if (fromPartner && bridge()) bridge().toast(`📸 ${p.by} 上传了新的共同照片记忆！`);
+      if (!deletedPhotoIds.includes(p.id) && !photos.some(x => x.id === p.id)) {
+        if (p.full || p.thumb) {
+          photos.unshift(p);
+          photos.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+          putPhotoToDb(p);
+          renderPhotos();
+          if (fromPartner && bridge()) bridge().toast(`📸 ${p.by} 上传了新的共同照片记忆！`);
+        } else {
+          syncMissingPhotosFromManifest([{ id: p.id, ts: p.ts || Date.now() }]);
+        }
       }
+    } else if (evt.type === 'photo_manifest_sync' && Array.isArray(p.list)) {
+      syncMissingPhotosFromManifest(p.list);
     } else if (evt.type === 'photo_del' && p.id) {
       photos = photos.filter(x => x.id !== p.id);
+      if (!deletedPhotoIds.includes(p.id)) { deletedPhotoIds.push(p.id); saveDeletedPhotos(); }
       deletePhotoFromDb(p.id);
       renderPhotos();
     } else if (evt.type === 'plus_snapshot' && fromPartner) {
@@ -761,16 +816,22 @@
           };
           photos.unshift(item);
           await putPhotoToDb(item);
-          // 同步给对方时使用精简清晰版（控制单条消息体积防超限）
-          const syncImg = await compressImageFile(file, 640, 0.65, false);
-          emit('photo_add', { ...item, full: syncImg });
+          const syncImg = await compressImageFile(file, 720, 0.68, false);
+          const cloudPhoto = { ...item, full: syncImg, cloudSynced: true };
+          if (window.BunnySync?.isConnected?.()) {
+            const ok = await window.BunnySync.putJsonBlob('ph_' + item.id, cloudPhoto);
+            if (ok) { item.cloudSynced = true; await putPhotoToDb(item); }
+          }
+          // 发送轻量通知（具体大图存在独立 KVDB key 中，彻底不卡 180KB 房间上限）
+          emit('photo_add', { id: item.id, by: item.by, ts: item.ts });
           okCount++;
         } catch {}
       }
       if (okCount) {
         photoPage = 1;
         renderPhotos();
-        if (b) { b.hearts(10, ['📸', '💕', '✨']); b.toast(`📸 已珍藏 ${okCount} 张照片记忆并同步给 TA！`); }
+        emit('photo_manifest_sync', { list: exportPhotoManifest() });
+        if (b) { b.hearts(10, ['📸', '💕', '✨']); b.toast(`📸 已珍藏 ${okCount} 张照片记忆并云同步给 TA！`); }
       }
     });
 
@@ -824,6 +885,8 @@
     spinFood: spinFoodWheel,
     openPhotoFrame: () => openPhotoLightbox(0, true),
     applyRemoteEvent,
+    exportPhotoManifest,
+    syncPendingPhotos: uploadLocalPhotosToCloud,
     exportSnapshot: () => ({ period: data.period, anniversaries: data.anniversaries, wxStatus: data.wxStatus, consent: data.consent, avatars: { usePhoto: data.avatars.usePhoto, A: data.avatars.A, B: data.avatars.B } }),
     getAiSummary,
   };

@@ -4,6 +4,7 @@
   // ==================== 🤖 懂我们的 AI V4（共同记忆 + 企鹅/小羊各自私密军师 + 小羊每日限10条 + 直接操作网页） ====================
   const LS_AI = 'penguin_sheep_ai_v4';
   const SHEEP_DAILY_LIMIT = 10;
+  const DEFAULT_AI_PROXY = 'https://penguin-sheep-2423.netlify.app/.netlify/functions/ai-chat';
 
   function loadAi() {
     try { const r = localStorage.getItem(LS_AI); if (r) return JSON.parse(r); } catch {}
@@ -208,9 +209,9 @@
     }
     if (sub) {
       const modeTip = st.activeSpace === 'shared'
-        ? '对话与记忆同步给双方 · 支持直接语音/文字操控网页'
-        : '本地私密隔离，不自动发给 TA · 可手动一键同步至共同记忆';
-      sub.textContent = (st.apiKey ? `💚 DeepSeek (${st.model}) · ` : '🔑 请先点右侧填Key · ') + modeTip;
+        ? '对话与记忆同步给双方 · 支持直接操控网页'
+        : '本地私密隔离，不自动发给 TA · 可一键同步至共同记忆';
+      sub.textContent = (st.apiKey ? `💚 自定义 Key (${st.model}) · ` : `💚 已默认内置 DeepSeek · `) + modeTip;
     }
 
     // 仅在秘密军师模式下展示“把个人记忆同步到共同记忆”的快捷按钮
@@ -318,9 +319,10 @@
         if (!res.ok) throw new Error(json?.error?.message || `HTTP ${res.status}`);
         replyRaw = json?.choices?.[0]?.message?.content?.trim() || '（未返回内容）';
       } else {
-        const res = await fetch('/api/ai/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(bodyPayload) });
-        if (!res.ok) throw new Error('尚未填入 DeepSeek API Key，请点右上角「🧠 记忆/Key」填入你的 sk-xxx！');
-        const json = await res.json();
+        // 默认走专属加密云代理（已内置你的 DeepSeek API，两台手机免输 Key 直接用，且零泄露风险）
+        const res = await fetch(DEFAULT_AI_PROXY, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(bodyPayload) });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(json?.error?.message || json?.error || `云端 AI 暂不可用 (${res.status})`);
         replyRaw = json?.choices?.[0]?.message?.content?.trim() || '（未返回内容）';
       }
 
@@ -440,7 +442,7 @@
     render: renderChat,
     applyRemoteEvent,
     exportSharedMemory: () => st.sharedMemory,
-    getApiConfig: () => ({ apiKey: (st.apiKey || '').trim(), baseUrl: (st.baseUrl || 'https://api.deepseek.com').trim(), model: (st.model || 'deepseek-chat').trim() }),
+    getApiConfig: () => ({ apiKey: (st.apiKey || '').trim(), baseUrl: (st.baseUrl || 'https://api.deepseek.com').trim(), model: (st.model || 'deepseek-chat').trim(), proxyUrl: DEFAULT_AI_PROXY }),
     openConfig: openAiConfig,
   };
 })();

@@ -1,19 +1,33 @@
 (() => {
   'use strict';
 
-  // ==================== 🌐 企鹅与小羊 · 双引擎跨网实时同步 (EMQX WSS 实时推送 + KVDB 分角色持久化) ====================
-  // 设计原则：
-  // 1. 彻底替代被 github.io Origin 拦截的 ntfy.sh，支持任意 4G/5G/Wi-Fi + iOS/Android/PC 跨网互通
-  // 2. 通道A：wss://broker.emqx.io:8084/mqtt 纯原生 WebSocket MQTT 3.1.1 客户端（零外部脚本，在线秒达）
-  // 3. 通道B：https://kvdb.io 按角色分槽存储 (<roomHash>_A 与 <roomHash>_B)，永不互相覆盖，离线重连 100% 补齐
-  // 4. 统一纯 JS 确定性哈希，保证 http:// 与 https:// 算出完全一致的房间 ID
+  // ==================== 🌐 企鹅与小羊 · 双引擎跨网同步 V8 ====================
+  // 1. EMQX WSS 实时推送（秒级同步）
+  // 2. KVDB 分角色云槽位持久化（不覆盖 + 离线补齐）
+  // 3. 大文件独立 KVDB 存储（支持 25MB 歌曲 700KB 二进制分片同步 + 无限照片独立同步）
+  // 4. 一键踢出销毁机制（向旧房间广播 room_kicked + 封锁旧槽位，仅驱逐其他设备）
 
   const KVDB_BUCKET = '5suUU7Br19ruZoxMcAWjJp';
   const EMQX_WSS = 'wss://broker.emqx.io:8084/mqtt';
   const MAX_OUTBOX = 45;
-  const MAX_KV_BYTES = 180000; // 安全控制在 180KB 内，保证秒传秒拉
+  const MAX_KV_BYTES = 180000;
+  const AUDIO_CHUNK_SIZE = 700 * 1024; // 700KB/片（已实测 KVDB 单片 1000KB 稳定 200 OK）
+  const LS_DEVICE_ID = 'ps_device_id_v1';
 
-  // 纯 JS 确定性 64-bit 哈希（不依赖 crypto.subtle，任何协议算出都一致）
+  function getDeviceId() {
+    try {
+      let id = localStorage.getItem(LS_DEVICE_ID);
+      if (!id) {
+        id = 'dev_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+        localStorage.setItem(LS_DEVICE_ID, id);
+      }
+      return id;
+    } catch {
+      return 'dev_' + Math.random().toString(36).slice(2, 10);
+    }
+  }
+  const MY_DEVICE_ID = getDeviceId();
+
   function hashRoom(code) {
     const s = 'ps_v5_room_' + String(code || '').trim().toLowerCase();
     let h1 = 0xdeadbeef, h2 = 0x41c6ce57, h3 = 0x13579bdf;
@@ -31,14 +45,12 @@
   function encodeVarLen(n) {
     const out = [];
     do {
-      let b = n % 128;
-      n = Math.floor(n / 128);
+      let b = n % 128; n = Math.floor(n / 128);
       if (n > 0) b |= 0x80;
       out.push(b);
     } while (n > 0);
     return out;
   }
-
   function decodeVarLen(u8, offset) {
     let mul = 1, val = 0, pos = offset, b = 0;
     do {
@@ -49,7 +61,6 @@
     } while ((b & 0x80) !== 0);
     return { val, next: pos };
   }
-
   function concatU8(parts) {
     const total = parts.reduce((s, p) => s + p.length, 0);
     const out = new Uint8Array(total);
@@ -57,7 +68,6 @@
     for (const p of parts) { out.set(p, off); off += p.length; }
     return out;
   }
-
   function encodeStr(str) {
     const bytes = new TextEncoder().encode(str);
     return concatU8([new Uint8Array([(bytes.length >> 8) & 0xff, bytes.length & 0xff]), bytes]);
@@ -65,43 +75,27 @@
 
   class MiniMqttClient {
     constructor(url, topic, onMessage, onState) {
-      this.url = url;
-      this.topic = topic;
-      this.onMessage = onMessage;
-      this.onState = onState;
-      this.ws = null;
-      this.closed = false;
-      this.connected = false;
-      this.pingTimer = null;
-      this.reconnTimer = null;
-      this.buf = new Uint8Array(0);
-      this.mid = 1;
+      this.url = url; this.topic = topic; this.onMessage = onMessage; this.onState = onState;
+      this.ws = null; this.closed = false; this.connected = false;
+      this.pingTimer = null; this.reconnTimer = null; this.buf = new Uint8Array(0); this.mid = 1;
       this.connect();
     }
-
     connect() {
       if (this.closed) return;
       try {
         const ws = new WebSocket(this.url, ['mqtt']);
         ws.binaryType = 'arraybuffer';
         this.ws = ws;
-
         ws.onopen = () => {
           const cid = 'ps_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
-          const vh = concatU8([
-            new Uint8Array([0x00, 0x04, 0x4d, 0x51, 0x54, 0x54, 0x04, 0x02, 0x00, 0x2d]),
-            encodeStr(cid),
-          ]);
-          const pkt = concatU8([new Uint8Array([0x10, ...encodeVarLen(vh.length)]), vh]);
-          ws.send(pkt);
+          const vh = concatU8([new Uint8Array([0x00, 0x04, 0x4d, 0x51, 0x54, 0x54, 0x04, 0x02, 0x00, 0x2d]), encodeStr(cid)]);
+          ws.send(concatU8([new Uint8Array([0x10, ...encodeVarLen(vh.length)]), vh]));
         };
-
         ws.onmessage = e => {
           if (!(e.data instanceof ArrayBuffer)) return;
           this.buf = concatU8([this.buf, new Uint8Array(e.data)]);
           this.drain();
         };
-
         ws.onclose = () => {
           this.connected = false;
           clearInterval(this.pingTimer);
@@ -111,13 +105,9 @@
             this.reconnTimer = setTimeout(() => this.connect(), 3500);
           }
         };
-
         ws.onerror = () => { try { ws.close(); } catch {} };
-      } catch {
-        this.onState?.(false);
-      }
+      } catch { this.onState?.(false); }
     }
-
     drain() {
       while (this.buf.length >= 2) {
         const header = this.buf[0];
@@ -128,56 +118,117 @@
         const body = this.buf.slice(r.next, pktEnd);
         this.buf = this.buf.slice(pktEnd);
         const type = header >> 4;
-
         if (type === 2 && body.length >= 2 && body[1] === 0) {
-          // CONNACK
           this.connected = true;
           this.subscribe(this.topic);
           clearInterval(this.pingTimer);
           this.pingTimer = setInterval(() => {
-            if (this.ws && this.ws.readyState === 1) {
-              try { this.ws.send(new Uint8Array([0xc0, 0x00])); } catch {}
-            }
+            if (this.ws && this.ws.readyState === 1) { try { this.ws.send(new Uint8Array([0xc0, 0x00])); } catch {} }
           }, 25000);
           this.onState?.(true);
         } else if (type === 3) {
-          // PUBLISH
           const qos = (header >> 1) & 0x03;
           if (body.length < 2) continue;
           const tlen = (body[0] << 8) | body[1];
-          let pos = 2 + tlen;
-          if (qos > 0) pos += 2;
-          if (pos <= body.length) {
-            const text = new TextDecoder().decode(body.slice(pos));
-            this.onMessage?.(text);
-          }
+          let pos = 2 + tlen + (qos > 0 ? 2 : 0);
+          if (pos <= body.length) this.onMessage?.(new TextDecoder().decode(body.slice(pos)));
         }
       }
     }
-
     subscribe(topic) {
       if (!this.ws || this.ws.readyState !== 1) return;
       const mid = this.mid++ & 0xffff;
       const body = concatU8([new Uint8Array([(mid >> 8) & 0xff, mid & 0xff]), encodeStr(topic), new Uint8Array([0x00])]);
-      const pkt = concatU8([new Uint8Array([0x82, ...encodeVarLen(body.length)]), body]);
-      try { this.ws.send(pkt); } catch {}
+      try { this.ws.send(concatU8([new Uint8Array([0x82, ...encodeVarLen(body.length)]), body])); } catch {}
     }
-
     publish(topic, text) {
       if (!this.connected || !this.ws || this.ws.readyState !== 1) return false;
       const payload = new TextEncoder().encode(text);
       const body = concatU8([encodeStr(topic), payload]);
-      const pkt = concatU8([new Uint8Array([0x30, ...encodeVarLen(body.length)]), body]);
-      try { this.ws.send(pkt); return true; } catch { return false; }
+      try { this.ws.send(concatU8([new Uint8Array([0x30, ...encodeVarLen(body.length)]), body])); return true; } catch { return false; }
     }
-
     close() {
-      this.closed = true;
-      this.connected = false;
-      clearInterval(this.pingTimer);
-      clearTimeout(this.reconnTimer);
+      this.closed = true; this.connected = false;
+      clearInterval(this.pingTimer); clearTimeout(this.reconnTimer);
       if (this.ws) { try { this.ws.close(); } catch {} this.ws = null; }
     }
+  }
+
+  // ==================== 独立大文件 KVDB 存取（照片 & 25MB 分片音频） ====================
+  function blobUrl(subKey) {
+    return `https://kvdb.io/${KVDB_BUCKET}/${engine.roomHash}_${subKey}`;
+  }
+
+  async function putJsonBlob(subKey, obj) {
+    if (!engine.roomHash) return false;
+    try {
+      const res = await fetch(blobUrl(subKey), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+        body: JSON.stringify(obj),
+      });
+      return res.ok;
+    } catch { return false; }
+  }
+
+  async function getJsonBlob(subKey) {
+    if (!engine.roomHash) return null;
+    try {
+      const res = await fetch(blobUrl(subKey) + '?t=' + Date.now(), { cache: 'no-store' });
+      if (!res.ok) return null;
+      return await res.json();
+    } catch { return null; }
+  }
+
+  async function uploadBinaryChunked(prefix, arrayBuffer, onProgress) {
+    if (!engine.roomHash) return null;
+    const totalBytes = arrayBuffer.byteLength;
+    const totalChunks = Math.max(1, Math.ceil(totalBytes / AUDIO_CHUNK_SIZE));
+    let done = 0;
+
+    // 4 并发上传分片，10MB 约 3~5 秒传完
+    let nextIdx = 0;
+    const workers = Array.from({ length: Math.min(4, totalChunks) }, async () => {
+      while (nextIdx < totalChunks) {
+        const idx = nextIdx++;
+        const slice = arrayBuffer.slice(idx * AUDIO_CHUNK_SIZE, Math.min(totalBytes, (idx + 1) * AUDIO_CHUNK_SIZE));
+        let ok = false;
+        for (let retry = 0; retry < 2 && !ok; retry++) {
+          try {
+            const res = await fetch(blobUrl(`${prefix}_c${idx}`), {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/octet-stream' },
+              body: slice,
+            });
+            ok = res.ok;
+          } catch {}
+        }
+        if (!ok) throw new Error(`分片 ${idx + 1}/${totalChunks} 上传失败`);
+        done++;
+        onProgress?.(Math.round((done / totalChunks) * 100));
+      }
+    });
+    await Promise.all(workers);
+    return { totalChunks, totalBytes };
+  }
+
+  async function downloadBinaryChunked(prefix, totalChunks, onProgress) {
+    if (!engine.roomHash || !totalChunks) return null;
+    const chunks = new Array(totalChunks);
+    let done = 0, nextIdx = 0;
+
+    const workers = Array.from({ length: Math.min(4, totalChunks) }, async () => {
+      while (nextIdx < totalChunks) {
+        const idx = nextIdx++;
+        const res = await fetch(blobUrl(`${prefix}_c${idx}`), { cache: 'force-cache' });
+        if (!res.ok) throw new Error(`分片 ${idx + 1} 读取失败`);
+        chunks[idx] = new Uint8Array(await res.arrayBuffer());
+        done++;
+        onProgress?.(Math.round((done / totalChunks) * 100));
+      }
+    });
+    await Promise.all(workers);
+    return concatU8(chunks).buffer;
   }
 
   // ==================== 统一同步调度器 ====================
@@ -191,22 +242,16 @@
     partnerSeenTs: 0,
     pollTimer: null,
     flushTimer: null,
-    outbox: [], // 仅保存我方最近发出的事件，持久化到 <roomHash>_<myRole>
+    outbox: [],
     onEvent: null,
     onStatus: null,
+    onKicked: null,
     getSnapshot: null,
   };
 
-  function lsOutboxKey() {
-    return `ps_outbox_v5_${engine.roomHash}_${engine.role}`;
-  }
-  function loadOutbox() {
-    try { const r = localStorage.getItem(lsOutboxKey()); if (r) return JSON.parse(r); } catch {}
-    return [];
-  }
-  function saveOutbox() {
-    try { localStorage.setItem(lsOutboxKey(), JSON.stringify(engine.outbox)); } catch {}
-  }
+  const lsOutboxKey = () => `ps_outbox_v5_${engine.roomHash}_${engine.role}`;
+  function loadOutbox() { try { const r = localStorage.getItem(lsOutboxKey()); if (r) return JSON.parse(r); } catch {} return []; }
+  function saveOutbox() { try { localStorage.setItem(lsOutboxKey(), JSON.stringify(engine.outbox)); } catch {} }
 
   function notifyStatus() {
     engine.onStatus?.({
@@ -221,34 +266,27 @@
     return `https://kvdb.io/${KVDB_BUCKET}/${engine.roomHash}_${role}`;
   }
 
-  // 将我方最新状态快照 + 最近事件列表持久化到我的云槽位（不会覆盖对方的槽位）
   async function flushMySlot() {
     if (!engine.roomHash) return;
     const snap = engine.getSnapshot ? engine.getSnapshot() : {};
-    // 裁剪过大的历史事件（保留最新事件，保证总包体在限制内）
     let events = engine.outbox.slice(-MAX_OUTBOX);
-    let body = JSON.stringify({ role: engine.role, updatedAt: Date.now(), snap, events });
+    let body = JSON.stringify({ role: engine.role, deviceId: MY_DEVICE_ID, updatedAt: Date.now(), snap, events });
     while (body.length > MAX_KV_BYTES && events.length > 5) {
       events = events.slice(Math.ceil(events.length / 2));
-      body = JSON.stringify({ role: engine.role, updatedAt: Date.now(), snap, events });
+      body = JSON.stringify({ role: engine.role, deviceId: MY_DEVICE_ID, updatedAt: Date.now(), snap, events });
     }
-    // 如果快照里因为大图仍超限，去掉重型字段保证状态/文字/小屋一定能同步
     if (body.length > MAX_KV_BYTES && snap.plus?.avatars) {
       const lightSnap = JSON.parse(JSON.stringify(snap));
       delete lightSnap.plus.avatars;
-      body = JSON.stringify({ role: engine.role, updatedAt: Date.now(), snap: lightSnap, events: events.slice(-15) });
+      body = JSON.stringify({ role: engine.role, deviceId: MY_DEVICE_ID, updatedAt: Date.now(), snap: lightSnap, events: events.slice(-15) });
     }
-
     try {
       const res = await fetch(kvUrl(engine.role), {
         method: 'PUT',
         headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
         body,
       });
-      if (res.ok) {
-        engine.kvOnline = true;
-        notifyStatus();
-      }
+      if (res.ok) { engine.kvOnline = true; notifyStatus(); }
     } catch {}
   }
 
@@ -258,29 +296,44 @@
     else engine.flushTimer = setTimeout(flushMySlot, 350);
   }
 
-  // 从对方云槽位拉取对方最新快照 + 所有离线期间发出的事件
   async function pullPartnerSlot(isInitial = false) {
     if (!engine.roomHash) return;
     const ptRole = engine.role === 'A' ? 'B' : 'A';
     try {
-      const res = await fetch(kvUrl(ptRole) + '?t=' + Date.now(), { cache: 'no-store' });
-      if (res.status === 404) {
+      // 同时检查我的槽位是否被房主标记 kicked（防止我离线时被踢）
+      const [resPt, resSelf] = await Promise.all([
+        fetch(kvUrl(ptRole) + '?t=' + Date.now(), { cache: 'no-store' }).catch(() => null),
+        fetch(kvUrl(engine.role) + '?t=' + Date.now(), { cache: 'no-store' }).catch(() => null),
+      ]);
+
+      if (resSelf && resSelf.ok) {
+        const selfData = await resSelf.json().catch(() => null);
+        if (selfData && selfData.kicked && selfData.kickerDeviceId !== MY_DEVICE_ID) {
+          stop();
+          engine.onKicked?.(selfData.reason || '对方已重置房间并更换新暗号');
+          return;
+        }
+      }
+
+      if (!resPt) return;
+      if (resPt.status === 404) {
         engine.kvOnline = true;
         notifyStatus();
         return;
       }
-      if (!res.ok) return;
+      if (!resPt.ok) return;
       engine.kvOnline = true;
-      const data = await res.json();
+      const data = await resPt.json();
       if (!data) return;
+      if (data.kicked && data.kickerDeviceId !== MY_DEVICE_ID) {
+        stop();
+        engine.onKicked?.(data.reason || '对方已重置房间并更换新暗号');
+        return;
+      }
       if (data.updatedAt && data.updatedAt > engine.partnerSeenTs) {
         engine.partnerSeenTs = data.updatedAt;
       }
-      // 1. 先回放对方快照（保证状态、昵称、城市、头像、小家、共同记忆立即可见）
-      if (data.snap) {
-        applyPartnerSnapshot(data.snap, ptRole, data.updatedAt || Date.now());
-      }
-      // 2. 再按时间顺序回放对方最近事件（拍一拍、便利贴、照片、音乐、投票等）
+      if (data.snap) applyPartnerSnapshot(data.snap, ptRole, data.updatedAt || Date.now());
       if (Array.isArray(data.events)) {
         data.events.forEach(ev => engine.onEvent?.(ev, !isInitial));
       }
@@ -296,9 +349,32 @@
     if (snap.profile) emitSynthetic('sn_prof', 'profile', snap.profile);
     if (snap.plus) emitSynthetic('sn_plus', 'plus_snapshot', snap.plus);
     if (snap.home) emitSynthetic('sn_home', 'home_free_sync', { snapshot: snap.home });
-    if (typeof snap.aiMemory === 'string' && snap.aiMemory) {
-      emitSynthetic('sn_aimem', 'ai_shared_memory_sync', { memory: snap.aiMemory });
+    if (typeof snap.aiMemory === 'string' && snap.aiMemory) emitSynthetic('sn_aimem', 'ai_shared_memory_sync', { memory: snap.aiMemory });
+    if (Array.isArray(snap.photoManifest) && snap.photoManifest.length) emitSynthetic('sn_pman', 'photo_manifest_sync', { list: snap.photoManifest });
+    if (Array.isArray(snap.musicManifest) && snap.musicManifest.length) emitSynthetic('sn_mman', 'bgm_manifest_sync', { list: snap.musicManifest });
+  }
+
+  // 一键踢出旧房间内所有其他设备并废弃旧房间
+  async function kickOldRoom() {
+    if (!engine.roomHash) return;
+    const kickEvt = {
+      id: 'kick_' + Date.now().toString(36),
+      type: 'room_kicked',
+      role: engine.role,
+      deviceId: MY_DEVICE_ID,
+      ts: Date.now(),
+      payload: { kickerDeviceId: MY_DEVICE_ID, reason: '房主已踢出并重置小屋暗号' },
+    };
+    const mqttTopic = `penguin_sheep_v5/${engine.roomHash}/evt`;
+    if (engine.mqtt && engine.mqttOnline) {
+      engine.mqtt.publish(mqttTopic, JSON.stringify(kickEvt));
     }
+    const tomb = JSON.stringify({ kicked: true, kickerDeviceId: MY_DEVICE_ID, reason: '房主已重置小屋并更换暗号', updatedAt: Date.now() });
+    await Promise.allSettled([
+      fetch(kvUrl('A'), { method: 'PUT', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: tomb }),
+      fetch(kvUrl('B'), { method: 'PUT', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: tomb }),
+    ]);
+    stop();
   }
 
   function start(opts) {
@@ -310,11 +386,11 @@
     engine.role = opts.role === 'B' ? 'B' : 'A';
     engine.onEvent = opts.onEvent;
     engine.onStatus = opts.onStatus;
+    engine.onKicked = opts.onKicked;
     engine.getSnapshot = opts.getSnapshot;
     engine.outbox = loadOutbox();
     engine.partnerSeenTs = 0;
 
-    // 1. 启动 EMQX WebSocket 实时通道
     const mqttTopic = `penguin_sheep_v5/${engine.roomHash}/evt`;
     engine.mqtt = new MiniMqttClient(
       EMQX_WSS,
@@ -322,7 +398,13 @@
       rawText => {
         try {
           const ev = JSON.parse(rawText);
-          if (ev && ev.role && ev.role !== engine.role) {
+          if (!ev) return;
+          if (ev.type === 'room_kicked' && ev.payload?.kickerDeviceId !== MY_DEVICE_ID) {
+            stop();
+            engine.onKicked?.(ev.payload?.reason || '房主已重置房间');
+            return;
+          }
+          if (ev.role && ev.role !== engine.role) {
             engine.partnerSeenTs = Math.max(engine.partnerSeenTs, ev.ts || Date.now());
             engine.onEvent?.(ev, true);
             notifyStatus();
@@ -333,7 +415,6 @@
         engine.mqttOnline = connected;
         notifyStatus();
         if (connected) {
-          // 刚连上实时通道，广播一次自己的档案+状态，方便同时在线的对方秒收
           const snap = engine.getSnapshot ? engine.getSnapshot() : {};
           if (snap.profile) publishRaw({ id: 'hello_' + Date.now().toString(36), type: 'profile', role: engine.role, fromName: snap.profile.name, ts: Date.now(), payload: snap.profile }, false);
           if (snap.plus) publishRaw({ id: 'psnap_' + Date.now().toString(36), type: 'plus_snapshot', role: engine.role, fromName: snap.profile?.name, ts: Date.now(), payload: snap.plus }, false);
@@ -341,7 +422,6 @@
       }
     );
 
-    // 2. 启动 KVDB 持久化通道：立刻推送我的槽位 + 拉取对方槽位 + 每 6 秒兜底拉取
     scheduleFlush(true);
     pullPartnerSlot(true);
     engine.pollTimer = setInterval(() => pullPartnerSlot(false), 6000);
@@ -351,22 +431,16 @@
     if (engine.mqtt) { engine.mqtt.close(); engine.mqtt = null; }
     clearInterval(engine.pollTimer); engine.pollTimer = null;
     clearTimeout(engine.flushTimer); engine.flushTimer = null;
-    engine.mqttOnline = false;
-    engine.kvOnline = false;
-    engine.roomHash = '';
+    engine.mqttOnline = false; engine.kvOnline = false; engine.roomHash = '';
   }
 
   function publishRaw(evt, persist = true) {
     if (!engine.roomHash || !evt) return;
-    // 通道 A：EMQX 实时秒推
+    evt.deviceId = MY_DEVICE_ID;
     const mqttTopic = `penguin_sheep_v5/${engine.roomHash}/evt`;
-    if (engine.mqtt && engine.mqttOnline) {
-      engine.mqtt.publish(mqttTopic, JSON.stringify(evt));
-    }
-    // 通道 B：KVDB 持久落盘（presence 心跳不入持久队列，避免刷屏）
+    if (engine.mqtt && engine.mqttOnline) engine.mqtt.publish(mqttTopic, JSON.stringify(evt));
     if (persist && evt.type !== 'presence') {
-      // 同一类大快照替换旧的，避免队列膨胀
-      if (evt.type === 'home_free_sync' || evt.type === 'plus_snapshot') {
+      if (evt.type === 'home_free_sync' || evt.type === 'plus_snapshot' || evt.type === 'photo_manifest_sync' || evt.type === 'bgm_manifest_sync') {
         engine.outbox = engine.outbox.filter(x => x.type !== evt.type);
       }
       engine.outbox.push(evt);
@@ -382,7 +456,14 @@
     publish: evt => publishRaw(evt, true),
     flushNow: () => scheduleFlush(true),
     pullNow: () => pullPartnerSlot(false),
+    kickOldRoom,
+    putJsonBlob,
+    getJsonBlob,
+    uploadBinaryChunked,
+    downloadBinaryChunked,
     hashRoom,
+    getDeviceId: () => MY_DEVICE_ID,
+    isConnected: () => !!engine.roomHash,
     isPartnerConnected: () => engine.partnerSeenTs > 0,
   };
 })();

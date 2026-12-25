@@ -725,13 +725,21 @@
     const dot = $('syncDot'), syncEl = $('coupleSyncStatus');
     const myTag = c.role === 'B' ? '🐑小绵羊' : '🐧小企鹅';
     const ptTag = c.role === 'B' ? '🐧小企鹅' : '🐑小绵羊';
+    const partnerJoined = !!(c.roomCode && state.sync.partnerSeenTs > 0);
+    // 对方尚未加入房间时置灰变暗，加入后立刻点亮彩色
+    $('partnerHeroSide')?.classList.toggle('partner-offline', !partnerJoined);
+    $('partnerWeatherBox')?.classList.toggle('partner-offline', !partnerJoined);
+    if ($('partnerOfflineTag')) {
+      $('partnerOfflineTag').style.display = partnerJoined ? 'none' : 'inline-block';
+      $('partnerOfflineTag').textContent = c.roomCode ? `等待 ${ptTag} 加入` : '未配对';
+    }
+
     if (!c.roomCode) {
       dot.className = 'sync-dot';
       syncEl.textContent = '🔗 点右上角「⚙️ 配对」设暗号发链接给 TA，两台手机跨网实时互通！';
     } else if (state.sync.status === 'online') {
       dot.className = 'sync-dot online';
-      const partnerOk = state.sync.partnerSeenTs > 0;
-      syncEl.textContent = partnerOk
+      syncEl.textContent = partnerJoined
         ? `💚 小屋「${c.roomCode}」已双人互通（我是${myTag} · ${state.sync.realtime ? '秒级实时' : '云端'}同步中）`
         : `💙 已进小屋「${c.roomCode}」（我是${myTag}），等对方选${ptTag}进同一暗号~`;
     } else {
@@ -813,6 +821,8 @@
       plus: window.BunnyPlus ? window.BunnyPlus.exportSnapshot() : null,
       home: window.BunnyHome ? window.BunnyHome.exportSnapshot() : null,
       aiMemory: window.BunnyAI ? window.BunnyAI.exportSharedMemory() : '',
+      photoManifest: window.BunnyPlus?.exportPhotoManifest ? window.BunnyPlus.exportPhotoManifest() : [],
+      musicManifest: window.BunnyAudio?.exportManifest ? window.BunnyAudio.exportManifest() : [],
     };
   }
 
@@ -894,6 +904,16 @@
         role: state.couple.role,
         getSnapshot: buildFullSnapshot,
         onEvent: (ev, isRemote) => applyCoupleEvent(ev, isRemote),
+        onKicked: reason => {
+          state.couple.roomCode = '';
+          state.feed = { pokes: [], notes: [], wishes: [], seenIds: [] };
+          state.sync.status = 'idle';
+          state.sync.partnerSeenTs = 0;
+          saveJson(LS.COUPLE, state.couple);
+          saveJson(LS.FEED, state.feed);
+          renderCoupleView();
+          alert(`🚫 ${reason || '房主已踢出并重置小屋暗号'}。\n\n本机旧房间连接已自动断开，请向对方索取最新邀请链接重新进入。`);
+        },
         onStatus: s => {
           state.sync.status = s.online ? 'online' : 'connecting';
           state.sync.realtime = !!s.realtime;
@@ -901,6 +921,11 @@
           renderCoupleView();
         },
       });
+      // 连入房间后自动把之前本机已选好的本地照片和歌曲也补同步到云端
+      setTimeout(() => {
+        window.BunnyPlus?.syncPendingPhotos?.();
+        window.BunnyAudio?.syncPendingLocalTracks?.();
+      }, 1200);
     }
   }
 
@@ -970,6 +995,7 @@
     state.activeTab = tabId;
     document.querySelectorAll('.tab-view').forEach(v => v.classList.toggle('active', v.id === tabId));
     document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
+    window.BunnyAudio?.setActiveTab?.(tabId);
     if (tabId === 'viewCouple') { $('coupleUnreadDot').classList.remove('show'); renderCoupleView(); }
     else if (tabId === 'viewHome') { if (window.BunnyHome) window.BunnyHome.render(); }
     else if (tabId === 'viewAi') { if (window.BunnyAI) window.BunnyAI.render(); }
@@ -1102,6 +1128,37 @@
       const url = `${location.origin}${location.pathname}?room=${encodeURIComponent(code)}&role=${ptR}&my=${encodeURIComponent(ptN)}&partner=${encodeURIComponent(myN)}&love=${encodeURIComponent(state.couple.loveDate)}`;
       try { await navigator.clipboard.writeText(url); showToast('🔗 邀请链接已复制！微信发给 TA，点开即自动变身另一半并互通 💕'); }
       catch { prompt('复制下方链接发给 TA：', url); }
+    });
+
+    $('btnKickAndReinvite')?.addEventListener('click', async () => {
+      if (!confirm('确定要踢出当前旧房间里的所有其他设备，并更换新暗号重新邀请 TA 吗？\n\n• 陌生/旧设备将被立即断开并清空旧聊天\n• 你自己手机上的照片、小屋、记忆都会完整保留并迁入新房间')) return;
+      if (window.BunnySync && state.couple.roomCode) {
+        showToast('🚫 正在踢出旧房间并销毁旧通道...');
+        await window.BunnySync.kickOldRoom();
+      }
+      const newCode = 'ps-' + Math.floor(100000 + Math.random() * 900000);
+      $('inpRoomCode').value = newCode;
+      const myR = $('roleSwitch').querySelector('button.active')?.dataset.role || state.couple.role || 'A';
+      const ptR = myR === 'A' ? 'B' : 'A';
+      const myN = $('inpMyName').value.trim() || (myR === 'B' ? '小绵羊' : '小企鹅');
+      const ptN = $('inpPartnerName').value.trim() || (myR === 'B' ? '小企鹅' : '小绵羊');
+      state.couple.roomCode = newCode;
+      state.couple.role = myR;
+      state.couple.myName = myN;
+      state.couple.partnerName = ptN;
+      state.couple.loveDate = $('inpLoveDate').value || defaultLoveDate;
+      state.sync.partnerSeenTs = 0;
+      saveJson(LS.COUPLE, state.couple);
+      $('coupleSetupDrawer').classList.remove('open');
+      renderCoupleView();
+      await startCoupleSync();
+      const url = `${location.origin}${location.pathname}?room=${encodeURIComponent(newCode)}&role=${ptR}&my=${encodeURIComponent(ptN)}&partner=${encodeURIComponent(myN)}&love=${encodeURIComponent(state.couple.loveDate)}`;
+      try {
+        await navigator.clipboard.writeText(url);
+        showToast(`✅ 已踢出旧房间并换锁「${newCode}」，新邀请链接已复制，快发给 TA！`);
+      } catch {
+        prompt(`已换锁为 ${newCode}，复制新邀请链接发给 TA：`, url);
+      }
     });
 
     $('btnHeartPulse').addEventListener('click', () => { spawnHearts(14); publishCoupleEvent('poke', { text: '发来了一记企鹅抱小羊心跳贴贴 💗' }); showToast(`💗 已发给 ${state.couple.partnerName}`); });
