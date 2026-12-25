@@ -356,7 +356,7 @@
     };
     if (snap.profile) emitSynthetic('sn_prof', 'profile', snap.profile);
     if (snap.plus) emitSynthetic('sn_plus', 'plus_snapshot', snap.plus);
-    if (snap.home) emitSynthetic('sn_home', 'home_free_sync', { snapshot: snap.home });
+    if (snap.home) emitSynthetic('sn_home', 'home_3d_sync', { snapshot: snap.home });
     if (typeof snap.aiMemory === 'string' && snap.aiMemory) emitSynthetic('sn_aimem', 'ai_shared_memory_sync', { memory: snap.aiMemory });
     if (Array.isArray(snap.photoManifest) && snap.photoManifest.length) emitSynthetic('sn_pman', 'photo_manifest_sync', { list: snap.photoManifest });
     if (Array.isArray(snap.musicManifest) && snap.musicManifest.length) emitSynthetic('sn_mman', 'bgm_manifest_sync', { list: snap.musicManifest });
@@ -448,7 +448,7 @@
     const mqttTopic = `penguin_sheep_v5/${engine.roomHash}/evt`;
     if (engine.mqtt && engine.mqttOnline) engine.mqtt.publish(mqttTopic, JSON.stringify(evt));
     if (persist && evt.type !== 'presence') {
-      if (evt.type === 'home_free_sync' || evt.type === 'plus_snapshot' || evt.type === 'photo_manifest_sync' || evt.type === 'bgm_manifest_sync') {
+      if (evt.type === 'home_3d_sync' || evt.type === 'home_free_sync' || evt.type === 'plus_snapshot' || evt.type === 'photo_manifest_sync' || evt.type === 'bgm_manifest_sync') {
         engine.outbox = engine.outbox.filter(x => x.type !== evt.type);
       }
       engine.outbox.push(evt);

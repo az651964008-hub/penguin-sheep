@@ -11,8 +11,8 @@
   <title>企鹅与小羊 · 双城情侣小屋</title>
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="icon-512.png" />
-  <link rel="manifest" href="manifest.json?v=10" />
-  <link rel="stylesheet" href="style.css?v=10" />
+  <link rel="manifest" href="manifest.json?v=11" />
+  <link rel="stylesheet" href="style.css?v=11" />
 </head>
 <body class="theme-clear-day">
   <div class="bg-canvas" id="bgCanvas">
@@ -210,141 +210,139 @@
         </div>
 
         <footer class="app-footer">
-          🐧 企鹅与小羊 🐑 · 双城情侣小屋 V10<br/>
+          🐧 企鹅与小羊 🐑 · 双城情侣小屋 V11 (3D版)<br/>
           <button type="button" class="footer-secret-link" id="btnFooterSecretPeriod">· 小羊私密手账 ·</button>
           <button type="button" class="footer-secret-link" id="btnForceUpdate">· 🔄 检查更新 ·</button>
         </footer>
       </section>
 
-      <!-- ==================== Tab 2: 🏠 自由造梦小屋（零规则/全开放想象） ==================== -->
+      <!-- ==================== Tab 2: 🏰 3D 造梦小屋（真 Three.js 3D 立体别墅 + 拍照一键建 3D 房） ==================== -->
       <section class="tab-view" id="viewHome">
-        <!-- 房间切换栏 + 宏伟自由拖拽大画布 -->
         <div class="duo-card free-home-card">
           <div class="card-head">
-            <div class="card-title"><span class="title-ico">🏠</span><span id="homeTitleText">我们的自由小屋</span></div>
+            <div class="card-title"><span class="title-ico">🏰</span><span id="homeTitleText">我们的 3D 云端别墅</span></div>
             <div style="display:flex;gap:5px;align-items:center;">
-              <span class="card-badge pink" id="homeItemCount">2 件灵感</span>
-              <button type="button" class="text-btn" id="btnHomeFullscreen">📱 横屏大视界</button>
-              <button type="button" class="text-btn" id="btnRenameHome">✏️ 改名</button>
+              <span class="card-badge pink" id="homeItemCount">2 个3D物</span>
+              <button type="button" class="text-btn" id="btnHomeFullscreen">📱 横屏3D</button>
+              <button type="button" class="text-btn" id="btnRenameHome">✏️</button>
             </div>
           </div>
 
           <div class="room-tabs-bar" id="homeRoomTabs"></div>
 
-          <div class="free-stage-wrap">
-            <div class="free-stage" id="homeFreeStage"></div>
-          </div>
-          <div class="free-stage-tip">✋ 万物可拖拽（包括企鹅和小羊）· 点任意摆件可缩放、旋转、写共同心愿</div>
-
-          <!-- 选中摆件时的属性控制栏 -->
-          <div class="home-inspector" id="homeInspector" style="display:none">
-            <div class="insp-head">
-              <strong id="inspItemName">小摆件</strong>
-              <div class="insp-quick-btns">
-                <button type="button" id="btnInspPhotoFrame" style="display:none">🖼️ 换框</button>
-                <button type="button" id="btnInspFront">⬆ 置顶</button>
-                <button type="button" id="btnInspBack">⬇ 置底</button>
-                <button type="button" class="danger" id="btnInspDelete">🗑️ 移除</button>
+          <!-- 真 3D WebGL 舞台（默认纯净 360° 漫游，绝不误触弹框！） -->
+          <div class="free-stage-wrap stage-3d-wrap">
+            <div class="free-stage stage-3d" id="homeFreeStage"></div>
+            <div class="stage-3d-hud">
+              <button type="button" id="btnToggle3DEdit">✋ 移动摆件</button>
+              <button type="button" id="btnReset3DView" title="回正视角">🎯 回正</button>
+            </div>
+            <!-- 极简半透明编辑浮条（仅主动点「✋ 移动摆件」后才出现，绝不顶开页面） -->
+            <div class="home-edit-dock" id="homeEditDock" style="display:none">
+              <span class="ed-title" id="editDockTitle">点一下 3D 摆件再拖动</span>
+              <div class="ed-btns">
+                <button type="button" id="btn3dSmaller" disabled>缩小</button>
+                <button type="button" id="btn3dBigger" disabled>放大</button>
+                <button type="button" id="btn3dRot" disabled>↻转</button>
+                <button type="button" class="danger" id="btn3dDel" disabled>🗑</button>
+                <button type="button" class="ok" id="btn3dDone">✓</button>
               </div>
             </div>
-            <div class="insp-sliders">
-              <label>大小 <input type="range" id="inspScale" min="40" max="220" value="100" /></label>
-              <label>旋转 <input type="range" id="inspRot" min="-180" max="180" value="0" /></label>
-            </div>
-            <div class="note-compose" style="margin-bottom:0;margin-top:8px">
-              <input type="text" id="inpItemNote" maxlength="80" placeholder="藏一句关于这个物件的共同心愿/故事..." />
-              <button type="button" id="btnSaveItemNote">存心愿</button>
-            </div>
           </div>
+          <div class="free-stage-tip">🌀 单指 360° 旋转看 3D 房子 · 双指缩放 · 拍照一键变 3D 实景</div>
         </div>
 
-        <!-- ✨ 开放创作台（无固定商城，想造什么就造什么） -->
+        <!-- 📸 3D 造梦创作台（拍照建3D房 / 3D立体照片摆件 / AI造3D家具 / 3D空间设置） -->
         <div class="duo-card">
-          <div class="card-head">
-            <div class="card-title"><span class="title-ico">✨</span>自由创作台 · 放飞想象</div>
-            <span class="card-sub">双人实时同步</span>
-          </div>
-
-          <div class="home-tool-tabs" id="homeToolTabs">
-            <button type="button" class="active" data-tool="ai" id="btnHomeAiTab">✨ AI造物(10)</button>
-            <button type="button" data-tool="doodle">🎨 涂鸦</button>
-            <button type="button" data-tool="text">✍️ 文字/表情</button>
-            <button type="button" data-tool="photo">📷 照片</button>
+          <div class="home-tool-tabs tabs-4" id="homeToolTabs">
+            <button type="button" class="active" data-tool="photo3d">📸 拍照建3D房</button>
+            <button type="button" data-tool="item3d">🧊 3D照片摆件</button>
+            <button type="button" data-tool="ai" id="btnHomeAiTab">✨ AI造3D(10)</button>
             <button type="button" data-tool="scene">🌈 空间</button>
           </div>
 
-          <!-- 工具1：AI 一句话造物 & 换场景 -->
-          <div class="home-tool-pane active" id="pane_ai">
-            <div class="free-ai-desc" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-              <span>想到什么就写什么，立刻画出专属摆件或重绘整间屋子：</span>
-              <span class="card-badge pink" id="homeAiQuotaBadge" style="flex-shrink:0">今日剩余 10/10 次</span>
-            </div>
-            <div class="note-compose" style="margin-bottom:8px">
-              <input type="text" id="inpHomeAiPrompt" maxlength="60" placeholder="如：发光的蓝水母台灯 / 戴墨镜的柯基 / 雪山玻璃房..." />
-            </div>
-            <div class="free-ai-actions">
-              <button type="button" class="primary-pill-btn" id="btnHomeAiMakeItem" style="flex:1;padding:10px;font-size:13px">✨ 变成摆件放进屋</button>
-              <button type="button" class="secondary-pill-btn" id="btnHomeAiMakeScene" style="flex:1;padding:10px;font-size:13px">🌌 变成整间屋场景</button>
-            </div>
-            <div class="home-ai-status" id="homeAiStatus" style="display:none"></div>
-            <div class="home-ai-ideas" id="homeAiIdeas">
-              <button type="button" data-mode="item" data-idea="发光的蓝水母台灯">🪼 水母台灯</button>
-              <button type="button" data-mode="item" data-idea="戴墨镜的治愈小柯基">🐶 墨镜柯基</button>
-              <button type="button" data-mode="item" data-idea="热气腾腾的鸳鸯火锅">🍲 鸳鸯火锅</button>
-              <button type="button" data-mode="scene" data-idea="雨夜温暖木质小阁楼">🌧️ 雨夜阁楼</button>
-              <button type="button" data-mode="scene" data-idea="能看到极光和雪山的玻璃小屋">🏔️ 雪山极光房</button>
+          <!-- 工具1：📸 拍照上传 → 房子立刻变成 3D 实景！ -->
+          <div class="home-tool-pane active" id="pane_photo3d">
+            <div class="free-ai-desc">拍一张你喜欢的真实房间、卧室、海景阳台或风景照，立刻立体建造成 3D 空间：</div>
+            <label class="primary-pill-btn" style="display:block;text-align:center;padding:12px;font-size:14px;cursor:pointer;margin-bottom:9px">
+              📸 拍照 / 选图 · 一键建成 3D 实景房
+              <input type="file" id="inpPhoto3DRoomAll" accept="image/*" hidden />
+            </label>
+            <div class="photo3d-walls-grid">
+              <label class="secondary-pill-btn wall-pick-btn">
+                🖼️ 单独换正面主墙
+                <input type="file" id="inpPhoto3DBack" accept="image/*" hidden />
+              </label>
+              <label class="secondary-pill-btn wall-pick-btn">
+                🧱 单独换左侧墙
+                <input type="file" id="inpPhoto3DLeft" accept="image/*" hidden />
+              </label>
+              <label class="secondary-pill-btn wall-pick-btn">
+                🪵 单独换3D地板
+                <input type="file" id="inpPhoto3DFloor" accept="image/*" hidden />
+              </label>
             </div>
           </div>
 
-          <!-- 工具2：文字牌 & 任意 Emoji -->
-          <div class="home-tool-pane" id="pane_text">
-            <div class="free-ai-desc">随便输入任意文字、情话灯牌或手机自带的 Emoji 贴进房间：</div>
-            <div class="note-compose" style="margin-bottom:8px">
-              <input type="text" id="inpHomeText" maxlength="28" placeholder="如：企鹅小羊放映厅 / 🌻 / 今晚不准熬夜" />
-              <select id="selHomeTextStyle" class="sel-photo-tag">
-                <option value="neon">霓虹灯牌</option>
-                <option value="wood">木质门牌</option>
-                <option value="note">便签纸条</option>
-                <option value="emoji">超大Emoji</option>
-              </select>
-            </div>
-            <button type="button" class="primary-pill-btn" id="btnAddHomeText" style="width:100%;padding:10px;font-size:13px">✍️ 贴进我们的房间</button>
-          </div>
-
-          <!-- 工具3：把真实照片做成相框摆件或房间背景 -->
-          <div class="home-tool-pane" id="pane_photo">
-            <div class="free-ai-desc">把合照、看中的真实家具、宠物照片或风景直接搬进你们的小屋：</div>
+          <!-- 工具2：🧊 拍照变 3D 立体摆件（立牌 / 旋转魔方 / 挂墙画框 / 双折屏风） -->
+          <div class="home-tool-pane" id="pane_item3d">
+            <div class="free-ai-desc">把你们的合照、猫咪、手办或真沙发照片变成带厚度的 3D 实体放进屋里：</div>
             <div class="free-photo-row">
               <select id="selPhotoFrame" class="sel-photo-tag" style="max-width:none;flex:1">
-                <option value="polaroid">📷 拍立得相框</option>
-                <option value="round">⭕ 圆形挂画</option>
-                <option value="none">✨ 无边框贴纸</option>
+                <option value="standee">🪧 3D 拍立得立牌</option>
+                <option value="cube">🧊 3D 自转照片魔方</option>
+                <option value="wall_frame">🖼️ 3D 立体挂墙画框</option>
+                <option value="screen">🪞 3D 双折照片屏风</option>
               </select>
-              <label class="primary-pill-btn" style="flex:1.2;text-align:center;padding:10px;font-size:13px;cursor:pointer">
-                🖼️ 上传做成摆件
+              <label class="primary-pill-btn" style="flex:1.15;text-align:center;padding:10px;font-size:13px;cursor:pointer">
+                📷 拍照 / 选图放入
                 <input type="file" id="inpHomePhotoItem" accept="image/*" hidden />
               </label>
             </div>
-            <label class="secondary-pill-btn" style="display:block;text-align:center;margin-top:8px;padding:10px;font-size:13px;cursor:pointer">
-              🌄 上传照片设为整个房间背景
-              <input type="file" id="inpHomeBgPhoto" accept="image/*" hidden />
-            </label>
+            <div class="note-compose" style="margin-top:10px;margin-bottom:0">
+              <input type="text" id="inpHomeText" maxlength="16" placeholder="或做个 3D 立体灯牌（如：企鹅小羊家）" />
+              <select id="selHomeTextStyle" class="sel-photo-tag" style="max-width:80px">
+                <option value="neon">霓虹</option>
+                <option value="wood">木牌</option>
+              </select>
+              <button type="button" id="btnAddHomeText">放入</button>
+            </div>
           </div>
 
-          <!-- 工具4：自由调色墙面地板 & 房间管理 -->
+          <!-- 工具3：✨ AI 一句话造真 3D 家具（每日 10 次） -->
+          <div class="home-tool-pane" id="pane_ai">
+            <div class="free-ai-desc" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <span>输入任意家具或萌宠，现场拼出可 360° 旋转的 3D 实体模型：</span>
+              <span class="card-badge pink" id="homeAiQuotaBadge" style="flex-shrink:0">今日剩余 10/10 次</span>
+            </div>
+            <div class="note-compose" style="margin-bottom:8px">
+              <input type="text" id="inpHomeAiPrompt" maxlength="40" placeholder="如：奶油双人沙发 / 发光蓝水母台灯 / 小圣诞树..." />
+              <button type="button" id="btnHomeAiMakeItem">造3D ✨</button>
+            </div>
+            <div class="home-ai-status" id="homeAiStatus" style="display:none"></div>
+            <div class="home-ai-ideas" id="homeAiIdeas">
+              <button type="button" data-idea="奶油双人沙发带粉色抱枕">🛋️ 奶油沙发</button>
+              <button type="button" data-idea="发光的蓝水母落地台灯">🪼 水母台灯</button>
+              <button type="button" data-idea="挂满彩灯的小圣诞树">🎄 圣诞树</button>
+              <button type="button" data-idea="温馨双人原木餐桌和蛋糕">🎂 甜品餐桌</button>
+              <button type="button" data-idea="温暖发光的红砖小壁炉">🔥 暖心壁炉</button>
+            </div>
+          </div>
+
+          <!-- 工具4：🌈 3D 空间调色 & 恢复默认别墅 -->
           <div class="home-tool-pane" id="pane_scene">
             <div class="free-color-row">
-              <label>🎨 墙面颜色 <input type="color" id="inpWallColor" value="#fff6f0" /></label>
-              <label>🪵 地板颜色 <input type="color" id="inpFloorColor" value="#f2decb" /></label>
+              <label>🎨 墙面色 <input type="color" id="inpWallColor" value="#fff6ef" /></label>
+              <label>🪵 地板色 <input type="color" id="inpFloorColor" value="#dfc0a0" /></label>
             </div>
             <label class="auto-play-toggle" style="margin:10px 0">
               <input type="checkbox" id="chkShowWeatherWin" checked />
-              <span>显示实时天气景观窗（窗外同步当地昼夜/下雨/晚霞）</span>
+              <span>显示 3D 实时天气落地窗（窗外同步当地昼夜/下雨/晚霞）</span>
             </label>
             <div class="free-scene-btns">
-              <button type="button" class="secondary-pill-btn" id="btnResetRoomBg" style="flex:1;padding:9px;font-size:12px">🪟 恢复天气窗底图</button>
+              <button type="button" class="secondary-pill-btn" id="btnResetRoomBg" style="flex:1;padding:9px;font-size:12px">🏰 恢复3D别墅</button>
               <button type="button" class="secondary-pill-btn" id="btnAddDuoBack" style="flex:1;padding:9px;font-size:12px">🐧🐑 召回企鹅小羊</button>
-              <button type="button" class="secondary-pill-btn" id="btnDelRoom" style="display:none;padding:9px;font-size:12px;color:#e11d48;border-color:#fecdd3;background:#fff1f2">🗑️ 删此房间</button>
+              <button type="button" class="secondary-pill-btn" id="btnDelRoom" style="display:none;padding:9px;font-size:12px;color:#e11d48;border-color:#fecdd3;background:#fff1f2">🗑️ 删房间</button>
             </div>
           </div>
         </div>
@@ -1012,11 +1010,12 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="sync_engine.js?v=10"></script>
-  <script src="audio_studio.js?v=10"></script>
-  <script src="couple_plus.js?v=10"></script>
-  <script src="ai_companion.js?v=10"></script>
-  <script src="home_builder.js?v=10"></script>
-  <script src="app.js?v=10"></script>
+  <script src="three.min.js?v=11"></script>
+  <script src="sync_engine.js?v=11"></script>
+  <script src="audio_studio.js?v=11"></script>
+  <script src="couple_plus.js?v=11"></script>
+  <script src="ai_companion.js?v=11"></script>
+  <script src="home_builder.js?v=11"></script>
+  <script src="app.js?v=11"></script>
 </body>
 </html>
