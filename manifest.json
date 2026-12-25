@@ -1,0 +1,15 @@
+{
+  "name": "企鹅与小羊 · 双城情侣小屋",
+  "short_name": "企鹅与小羊",
+  "description": "企鹅与小羊双城情侣小屋V4：首页自动播黑胶音乐盒、微信同款状态、共同建设小家、懂我们的AI、大容量照片记忆、晚霞潮汐云海彩虹预测",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#eef7ff",
+  "theme_color": "#eef7ff",
+  "icons": [
+    { "src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "256x256", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
