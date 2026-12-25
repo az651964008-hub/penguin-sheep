@@ -463,7 +463,7 @@
     }));
   }
 
-  // ==================== 自定义头像 ====================
+  // ==================== 自定义头像（防重复重建 DOM 引起抽搐） ====================
   function renderAvatarDecorations() {
     const b = bridge(); if (!b) return;
     const role = b.getRole(), ptRole = role === 'A' ? 'B' : 'A';
@@ -472,6 +472,9 @@
     const apply = (hostId, imgData, isSheep) => {
       const h = $(hostId);
       if (h && usePhoto && imgData) {
+        const key = `photo_${isSheep ? 's' : 'p'}_${imgData.length}_${imgData.slice(-16)}`;
+        if (h.dataset.avatarKey === key) return;
+        h.dataset.avatarKey = key;
         h.innerHTML = `<div class="photo-duo-avatar ${isSheep ? 'sheep' : 'penguin'}"><span class="pda-badge">${isSheep ? '🐑' : '🐧'}</span><img src="${imgData}" alt="头像"/></div>`;
       }
     };
@@ -885,6 +888,8 @@
     spinFood: spinFoodWheel,
     openPhotoFrame: () => openPhotoLightbox(0, true),
     applyRemoteEvent,
+    isUsingPhotoAvatar: () => !!data.avatars.usePhoto,
+    hasPhotoAvatar: r => !!(data.avatars && data.avatars[r]),
     exportPhotoManifest,
     syncPendingPhotos: uploadLocalPhotosToCloud,
     exportSnapshot: () => ({ period: data.period, anniversaries: data.anniversaries, wxStatus: data.wxStatus, consent: data.consent, avatars: { usePhoto: data.avatars.usePhoto, A: data.avatars.A, B: data.avatars.B } }),

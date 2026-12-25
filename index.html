@@ -11,8 +11,8 @@
   <title>企鹅与小羊 · 双城情侣小屋</title>
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="icon-512.png" />
-  <link rel="manifest" href="manifest.json?v=11" />
-  <link rel="stylesheet" href="style.css?v=11" />
+  <link rel="manifest" href="manifest.json?v=12" />
+  <link rel="stylesheet" href="style.css?v=12" />
 </head>
 <body class="theme-clear-day">
   <div class="bg-canvas" id="bgCanvas">
@@ -59,7 +59,7 @@
       <section class="tab-view active" id="viewCouple">
         <div class="couple-hero-banner">
           <div class="ch-top-row">
-            <span class="love-days-pill" id="loveDaysPill">💕 在一起第 100 天</span>
+            <button type="button" class="love-days-pill" id="loveDaysPill" title="点我切换：认识天数 / 在一起天数">🌱 认识第 100 天 ⇄</button>
             <div class="ch-top-right">
               <button type="button" class="secret-petal-btn" id="btnOpenSecretPeriod" title="私密小手账">🌸</button>
               <button type="button" class="ch-setup-btn" id="btnOpenCoupleSetup">⚙️ 配对</button>
@@ -210,7 +210,7 @@
         </div>
 
         <footer class="app-footer">
-          🐧 企鹅与小羊 🐑 · 双城情侣小屋 V11 (3D版)<br/>
+          🐧 企鹅与小羊 🐑 · 双城情侣小屋 V12 (3D大平层)<br/>
           <button type="button" class="footer-secret-link" id="btnFooterSecretPeriod">· 小羊私密手账 ·</button>
           <button type="button" class="footer-secret-link" id="btnForceUpdate">· 🔄 检查更新 ·</button>
         </footer>
@@ -234,8 +234,9 @@
           <div class="free-stage-wrap stage-3d-wrap">
             <div class="free-stage stage-3d" id="homeFreeStage"></div>
             <div class="stage-3d-hud">
-              <button type="button" id="btnToggle3DEdit">✋ 移动摆件</button>
-              <button type="button" id="btnReset3DView" title="回正视角">🎯 回正</button>
+              <button type="button" id="btnToggleInside">🚶 走进屋内</button>
+              <button type="button" id="btnToggle3DEdit">✋ 移动</button>
+              <button type="button" id="btnReset3DView" title="回正视角">🎯</button>
             </div>
             <!-- 极简半透明编辑浮条（仅主动点「✋ 移动摆件」后才出现，绝不顶开页面） -->
             <div class="home-edit-dock" id="homeEditDock" style="display:none">
@@ -261,24 +262,24 @@
             <button type="button" data-tool="scene">🌈 空间</button>
           </div>
 
-          <!-- 工具1：📸 拍照上传 → 房子立刻变成 3D 实景！ -->
+          <!-- 工具1：📸 拍照上传 → 5 面立体透视建 3D 室内空间！ -->
           <div class="home-tool-pane active" id="pane_photo3d">
-            <div class="free-ai-desc">拍一张你喜欢的真实房间、卧室、海景阳台或风景照，立刻立体建造成 3D 空间：</div>
+            <div class="free-ai-desc">上传一张客厅/卧室/阳台照片，自动按左墙、主墙、右墙、吊顶、地板 5 面立体展开为 3D 内部空间：</div>
             <label class="primary-pill-btn" style="display:block;text-align:center;padding:12px;font-size:14px;cursor:pointer;margin-bottom:9px">
-              📸 拍照 / 选图 · 一键建成 3D 实景房
+              📸 拍照 / 选图 · 5面立体建3D内景
               <input type="file" id="inpPhoto3DRoomAll" accept="image/*" hidden />
             </label>
             <div class="photo3d-walls-grid">
               <label class="secondary-pill-btn wall-pick-btn">
-                🖼️ 单独换正面主墙
+                🖼️ 单独换主墙
                 <input type="file" id="inpPhoto3DBack" accept="image/*" hidden />
               </label>
               <label class="secondary-pill-btn wall-pick-btn">
-                🧱 单独换左侧墙
+                🧱 单独换左墙
                 <input type="file" id="inpPhoto3DLeft" accept="image/*" hidden />
               </label>
               <label class="secondary-pill-btn wall-pick-btn">
-                🪵 单独换3D地板
+                🪵 单独换地板
                 <input type="file" id="inpPhoto3DFloor" accept="image/*" hidden />
               </label>
             </div>
@@ -340,7 +341,8 @@
               <span>显示 3D 实时天气落地窗（窗外同步当地昼夜/下雨/晚霞）</span>
             </label>
             <div class="free-scene-btns">
-              <button type="button" class="secondary-pill-btn" id="btnResetRoomBg" style="flex:1;padding:9px;font-size:12px">🏰 恢复3D别墅</button>
+              <button type="button" class="primary-pill-btn" id="btnFurnishModern" style="flex:1.2;padding:9px;font-size:12px">🛋️ 一键精装现代3D客厅</button>
+              <button type="button" class="secondary-pill-btn" id="btnResetRoomBg" style="flex:1;padding:9px;font-size:12px">🏰 恢复大平层</button>
               <button type="button" class="secondary-pill-btn" id="btnAddDuoBack" style="flex:1;padding:9px;font-size:12px">🐧🐑 召回企鹅小羊</button>
               <button type="button" class="secondary-pill-btn" id="btnDelRoom" style="display:none;padding:9px;font-size:12px;color:#e11d48;border-color:#fecdd3;background:#fff1f2">🗑️ 删房间</button>
             </div>
@@ -952,7 +954,10 @@
         <div class="form-group"><label>我的昵称</label><input type="text" id="inpMyName" maxlength="12" placeholder="小企鹅" /></div>
         <div class="form-group"><label>TA 的昵称</label><input type="text" id="inpPartnerName" maxlength="12" placeholder="小绵羊" /></div>
       </div>
-      <div class="form-group"><label>在一起的纪念日</label><input type="date" id="inpLoveDate" /></div>
+      <div class="form-row-2">
+        <div class="form-group"><label>🌱 认识的日子</label><input type="date" id="inpMeetDate" /></div>
+        <div class="form-group"><label>💕 在一起的日子</label><input type="date" id="inpLoveDate" /></div>
+      </div>
       <div class="setup-actions">
         <button type="button" class="primary-pill-btn" id="btnSaveCoupleSetup">💕 保存并立即联网同步</button>
         <button type="button" class="secondary-pill-btn" id="btnCopyInvite">🔗 复制专属邀请链接发给 TA</button>
@@ -1010,12 +1015,12 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="three.min.js?v=11"></script>
-  <script src="sync_engine.js?v=11"></script>
-  <script src="audio_studio.js?v=11"></script>
-  <script src="couple_plus.js?v=11"></script>
-  <script src="ai_companion.js?v=11"></script>
-  <script src="home_builder.js?v=11"></script>
-  <script src="app.js?v=11"></script>
+  <script src="three.min.js?v=12"></script>
+  <script src="sync_engine.js?v=12"></script>
+  <script src="audio_studio.js?v=12"></script>
+  <script src="couple_plus.js?v=12"></script>
+  <script src="ai_companion.js?v=12"></script>
+  <script src="home_builder.js?v=12"></script>
+  <script src="app.js?v=12"></script>
 </body>
 </html>

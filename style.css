@@ -195,7 +195,9 @@ body.theme-snow        { --bg-top: #e0f2fe; --bg-mid: #f8fafc; --bg-bot: #fff1f2
 .love-days-pill {
   background: rgba(255,255,255,0.24); border: 1px solid rgba(255,255,255,0.45);
   padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 800;
+  color: #fff; cursor: pointer;
 }
+.love-days-pill:active { transform: scale(0.95); }
 /* 极其隐蔽的私密小花瓣按钮 */
 .secret-petal-btn {
   width: 28px; height: 28px; border-radius: 50%; border: none;
@@ -1105,6 +1107,11 @@ body.home-immersive-lock { overflow: hidden !important; }
 .home-tool-tabs.tabs-4 { grid-template-columns: repeat(4, 1fr); }
 .photo3d-walls-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .wall-pick-btn { text-align: center; padding: 8px 4px; font-size: 11px; cursor: pointer; display: block; }
+.note-del-btn {
+  border: none; background: rgba(225, 29, 72, 0.1); color: #e11d48;
+  width: 20px; height: 20px; border-radius: 50%; font-size: 11px; font-weight: 800;
+  cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+}
 
 .af-close {
   width: 24px; height: 24px; border-radius: 50%; border: none;
