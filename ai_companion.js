@@ -275,8 +275,9 @@
     if (!text || isSending) return;
 
     const role = getRole();
+    const usedSheepQuota = (st.activeSpace === 'private' && role === 'B');
     // 🐑 小羊秘密军师每日限 10 条拦截
-    if (st.activeSpace === 'private' && role === 'B') {
+    if (usedSheepQuota) {
       const rem = getSheepRemaining();
       if (rem <= 0) {
         window.BunnyBridge?.toast('🐑 小羊秘密军师今天 10 条额度已用完啦，明天 0 点自动恢复（共同空间依然不限哦 💕）');
@@ -319,10 +320,19 @@
         if (!res.ok) throw new Error(json?.error?.message || `HTTP ${res.status}`);
         replyRaw = json?.choices?.[0]?.message?.content?.trim() || '（未返回内容）';
       } else {
-        // 默认走专属加密云代理（已内置你的 DeepSeek API，两台手机免输 Key 直接用，且零泄露风险）
-        const res = await fetch(DEFAULT_AI_PROXY, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(bodyPayload) });
-        const json = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(json?.error?.message || json?.error || `云端 AI 暂不可用 (${res.status})`);
+        // 默认走专属加密云代理（已内置 DeepSeek API，免填 Key，网络波动自动重试 1 次）
+        let res, json;
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            res = await fetch(DEFAULT_AI_PROXY, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(bodyPayload) });
+            json = await res.json().catch(() => ({}));
+            if (res.ok) break;
+          } catch (e) {
+            if (attempt === 1) throw e;
+          }
+          await new Promise(r => setTimeout(r, 800));
+        }
+        if (!res || !res.ok) throw new Error(json?.error?.message || json?.error || `云端 AI 暂不可用 (${res ? res.status : '网络异常'})`);
         replyRaw = json?.choices?.[0]?.message?.content?.trim() || '（未返回内容）';
       }
 
@@ -339,9 +349,10 @@
       if (st.activeSpace === 'shared') window.BunnyBridge?.publish('ai_shared_msg', botMsg);
       if (executed.length) window.BunnyBridge?.toast('⚡ AI 已自动完成：' + executed[0]);
     } catch (err) {
+      if (usedSheepQuota && st.sheepQuota.count > 0) { st.sheepQuota.count--; save(); }
       msgs[msgs.length - 1] = {
         id: pendingId, role: 'assistant', fromName: '🤖 提示',
-        text: `⚠️ 调用失败：${err.message}\n💡 点右上角「🧠 记忆/Key」检查 DeepSeek Key 配置。`, ts: Date.now(),
+        text: `⚠️ 暂时连不上 AI：${err.message}\n💡 请点一下底部「🔄 检查更新」或稍后重试${usedSheepQuota ? '（已退还本次额度）' : ''}。`, ts: Date.now(),
       };
     } finally {
       isSending = false;

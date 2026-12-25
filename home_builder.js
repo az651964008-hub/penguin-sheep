@@ -724,6 +724,7 @@
         const item = room.items.find(x => x.id === iid);
         if (!item) return;
         const rect = stage.getBoundingClientRect();
+        const isRotLandscape = !!document.querySelector('.free-home-card.grand-landscape');
         const startX = e.clientX, startY = e.clientY;
         const origX = item.x, origY = item.y;
         let moved = false;
@@ -731,8 +732,17 @@
         const onMove = ev => {
           const dx = ev.clientX - startX, dy = ev.clientY - startY;
           if (Math.abs(dx) > 3 || Math.abs(dy) > 3) moved = true;
-          item.x = Math.max(4, Math.min(96, +(origX + (dx / rect.width) * 100).toFixed(1)));
-          item.y = Math.max(6, Math.min(94, +(origY + (dy / rect.height) * 100).toFixed(1)));
+          let pctDx, pctDy;
+          if (isRotLandscape) {
+            // 竖屏手机顺时针旋转 90° 进入横屏时：视觉右=+Y(除以rect.height), 视觉下=-X(除以rect.width)
+            pctDx = (dy / Math.max(1, rect.height)) * 100;
+            pctDy = (-dx / Math.max(1, rect.width)) * 100;
+          } else {
+            pctDx = (dx / Math.max(1, rect.width)) * 100;
+            pctDy = (dy / Math.max(1, rect.height)) * 100;
+          }
+          item.x = Math.max(4, Math.min(96, +(origX + pctDx).toFixed(1)));
+          item.y = Math.max(6, Math.min(94, +(origY + pctDy).toFixed(1)));
           el.style.left = item.x + '%';
           el.style.top = item.y + '%';
         };
@@ -834,12 +844,27 @@
     renderHome();
     initDoodleCanvas();
 
-    // 沉浸全屏看小屋开关
+    // 沉浸全屏 & 手机一键横屏大视界
     $('btnHomeFullscreen')?.addEventListener('click', () => {
       const card = document.querySelector('.free-home-card');
       if (!card) return;
-      const on = card.classList.toggle('grand-fullscreen');
-      $('btnHomeFullscreen').textContent = on ? '↙ 退出全屏' : '⛶ 全屏';
+      const isAlreadyOpen = card.classList.contains('grand-fullscreen') || card.classList.contains('grand-landscape');
+      if (isAlreadyOpen) {
+        card.classList.remove('grand-fullscreen', 'grand-landscape');
+        document.body.classList.remove('home-immersive-lock');
+        $('btnHomeFullscreen').textContent = '📱 横屏大视界';
+        try { if (document.fullscreenElement) document.exitFullscreen(); } catch {}
+      } else {
+        const isPortraitPhone = window.innerHeight > window.innerWidth;
+        if (isPortraitPhone) {
+          card.classList.add('grand-landscape');
+        } else {
+          card.classList.add('grand-fullscreen');
+        }
+        document.body.classList.add('home-immersive-lock');
+        $('btnHomeFullscreen').textContent = '↙ 退出横屏';
+        if (bridge()) bridge().toast(isPortraitPhone ? '📱 已进入横屏大视界，把手机横过来欣赏和拖拽吧！' : '⛶ 已进入宽景全屏大视界！');
+      }
     });
 
     // 重命名当前房间

@@ -814,17 +814,35 @@ body.theme-snow        { --bg-top: #e0f2fe; --bg-mid: #f8fafc; --bg-bot: #fff1f2
   background: #fffaf6;
 }
 .free-stage {
-  position: relative; width: 100%; aspect-ratio: 4 / 3; min-height: 300px;
+  position: relative; width: 100%; aspect-ratio: 10 / 9; min-height: 360px;
   overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none;
 }
-.free-home-card { padding: 13px; }
+.free-home-card { padding: 10px 10px 12px; }
+body.home-immersive-lock { overflow: hidden !important; }
+/* 电脑端宽景全屏 */
 .free-home-card.grand-fullscreen {
-  position: fixed; inset: 0; z-index: 2500; margin: 0; border-radius: 0; border: none;
-  background: #fff8f5; display: flex; flex-direction: column; overflow-y: auto;
-  padding: calc(12px + env(safe-area-inset-top, 0px)) 12px calc(18px + var(--safe-bottom));
+  position: fixed; inset: 0; z-index: 2600; margin: 0; border-radius: 0; border: none;
+  max-width: none; background: #fff8f5; display: flex; flex-direction: column; overflow: hidden;
+  padding: 10px 14px 12px;
 }
-.free-home-card.grand-fullscreen .free-stage-wrap { flex: 1; display: flex; min-height: 58dvh; }
-.free-home-card.grand-fullscreen .free-stage { height: 100%; aspect-ratio: auto; min-height: 58dvh; }
+.free-home-card.grand-fullscreen .free-stage-wrap { flex: 1; display: flex; min-height: 0; }
+.free-home-card.grand-fullscreen .free-stage { width: 100%; height: 100%; aspect-ratio: auto; min-height: 0; }
+.free-home-card.grand-fullscreen .free-stage-tip { display: none; }
+
+/* 手机竖屏一键顺时针 90° 进入真·横屏大豪宅（兼容 iPhone Safari & Android） */
+.free-home-card.grand-landscape {
+  position: fixed; top: 0; left: 0; z-index: 2600; margin: 0; border-radius: 0; border: none;
+  width: 100dvh; height: 100dvw; max-width: none;
+  transform: rotate(90deg) translateY(-100%); transform-origin: top left;
+  background: #fff8f5; display: flex; flex-direction: column; overflow: hidden;
+  padding: 8px 14px 8px calc(10px + env(safe-area-inset-top, 0px));
+}
+.free-home-card.grand-landscape .card-head { margin-bottom: 4px; }
+.free-home-card.grand-landscape .room-tabs-bar { padding-bottom: 4px; margin-bottom: 2px; }
+.free-home-card.grand-landscape .free-stage-wrap { flex: 1; display: flex; min-height: 0; border-radius: 14px; }
+.free-home-card.grand-landscape .free-stage { width: 100%; height: 100%; aspect-ratio: auto; min-height: 0; }
+.free-home-card.grand-landscape .free-stage-tip { display: none; }
+.free-home-card.grand-landscape .home-inspector { margin-top: 5px; padding: 7px 10px; }
 .home-more-details { padding: 12px 15px; }
 .home-more-details summary { font-size: 13px; font-weight: 800; color: var(--text-sub); cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; }
 .home-more-details summary::after { content: "▾"; font-size: 14px; }
@@ -1019,6 +1037,11 @@ body.theme-snow        { --bg-top: #e0f2fe; --bg-mid: #f8fafc; --bg-bot: #fff1f2
   border: none; background: #fff1f2; color: #e11d48;
   width: 28px; height: 28px; border-radius: 50%; font-size: 13px;
   display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0;
+}
+.track-sync-btn {
+  border: 1px solid #93c5fd; background: #eff6ff; color: #1d4ed8;
+  font-size: 10.5px; font-weight: 800; padding: 3px 8px; border-radius: 999px;
+  cursor: pointer; flex-shrink: 0;
 }
 .restore-builtin-btn {
   margin-top: 4px; border: 1px dashed #cbd5e1; background: transparent;

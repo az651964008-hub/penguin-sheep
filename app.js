@@ -834,9 +834,13 @@
   }
 
   function applyCoupleEvent(evt, isRemote = true) {
-    if (!evt || !evt.id || state.feed.seenIds.includes(evt.id)) return;
-    state.feed.seenIds.push(evt.id);
-    if (state.feed.seenIds.length > 220) state.feed.seenIds = state.feed.seenIds.slice(-160);
+    if (!evt || !evt.id) return;
+    const isManifest = evt.type === 'bgm_manifest_sync' || evt.type === 'photo_manifest_sync';
+    if (!isManifest && state.feed.seenIds.includes(evt.id)) return;
+    if (!isManifest) {
+      state.feed.seenIds.push(evt.id);
+      if (state.feed.seenIds.length > 220) state.feed.seenIds = state.feed.seenIds.slice(-160);
+    }
     const fromPartner = evt.role && evt.role !== state.couple.role;
 
     if (evt.type === 'profile' && fromPartner) {
@@ -1167,6 +1171,21 @@
     $('btnSendNote').addEventListener('click', sendNote);
     $('noteInput').addEventListener('keydown', e => { if (e.key === 'Enter') sendNote(); });
 
+    $('btnForceUpdate')?.addEventListener('click', async () => {
+      showToast('🔄 正在拉取最新版代码...');
+      try {
+        if ('caches' in window) {
+          const ks = await caches.keys();
+          await Promise.all(ks.map(k => caches.delete(k)));
+        }
+        if ('serviceWorker' in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map(r => r.unregister()));
+        }
+      } catch {}
+      location.href = location.origin + location.pathname + '?v=' + Date.now();
+    });
+
     document.querySelectorAll('.nav-item').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
     $('hourlyModeSeg').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
       $('hourlyModeSeg').querySelectorAll('button').forEach(x => x.classList.remove('active')); b.classList.add('active');
@@ -1256,7 +1275,13 @@
     if (window.BunnyPlus) window.BunnyPlus.init();
     if (window.BunnyAI) window.BunnyAI.init();
     if (window.BunnyHome) window.BunnyHome.init();
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+    if ('serviceWorker' in navigator) {
+      let swReloading = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!swReloading) { swReloading = true; location.reload(); }
+      });
+      navigator.serviceWorker.register('sw.js?v=9').then(reg => reg.update()).catch(() => {});
+    }
     await Promise.all([refreshData(), fetchPartnerWeather()]);
     startCoupleSync();
     setInterval(sendPresence, 15000);

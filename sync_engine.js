@@ -11,7 +11,7 @@
   const EMQX_WSS = 'wss://broker.emqx.io:8084/mqtt';
   const MAX_OUTBOX = 45;
   const MAX_KV_BYTES = 180000;
-  const AUDIO_CHUNK_SIZE = 700 * 1024; // 700KB/片（已实测 KVDB 单片 1000KB 稳定 200 OK）
+  const AUDIO_CHUNK_SIZE = 500 * 1024; // 500KB/片（4G/5G 手机网络更稳定，10MB 仅 20 片）
   const LS_DEVICE_ID = 'ps_device_id_v1';
 
   function getDeviceId() {
@@ -186,14 +186,14 @@
     const totalChunks = Math.max(1, Math.ceil(totalBytes / AUDIO_CHUNK_SIZE));
     let done = 0;
 
-    // 4 并发上传分片，10MB 约 3~5 秒传完
+    // 3 并发 + 每片 3 次自动重试，兼容手机弱网
     let nextIdx = 0;
-    const workers = Array.from({ length: Math.min(4, totalChunks) }, async () => {
+    const workers = Array.from({ length: Math.min(3, totalChunks) }, async () => {
       while (nextIdx < totalChunks) {
         const idx = nextIdx++;
         const slice = arrayBuffer.slice(idx * AUDIO_CHUNK_SIZE, Math.min(totalBytes, (idx + 1) * AUDIO_CHUNK_SIZE));
         let ok = false;
-        for (let retry = 0; retry < 2 && !ok; retry++) {
+        for (let retry = 0; retry < 3 && !ok; retry++) {
           try {
             const res = await fetch(blobUrl(`${prefix}_c${idx}`), {
               method: 'PUT',
@@ -202,6 +202,7 @@
             });
             ok = res.ok;
           } catch {}
+          if (!ok && retry < 2) await new Promise(r => setTimeout(r, 400 * (retry + 1)));
         }
         if (!ok) throw new Error(`分片 ${idx + 1}/${totalChunks} 上传失败`);
         done++;
@@ -217,12 +218,19 @@
     const chunks = new Array(totalChunks);
     let done = 0, nextIdx = 0;
 
-    const workers = Array.from({ length: Math.min(4, totalChunks) }, async () => {
+    const workers = Array.from({ length: Math.min(3, totalChunks) }, async () => {
       while (nextIdx < totalChunks) {
         const idx = nextIdx++;
-        const res = await fetch(blobUrl(`${prefix}_c${idx}`), { cache: 'force-cache' });
-        if (!res.ok) throw new Error(`分片 ${idx + 1} 读取失败`);
-        chunks[idx] = new Uint8Array(await res.arrayBuffer());
+        let buf = null;
+        for (let retry = 0; retry < 3 && !buf; retry++) {
+          try {
+            const res = await fetch(blobUrl(`${prefix}_c${idx}`), { cache: 'no-store' });
+            if (res.ok) buf = new Uint8Array(await res.arrayBuffer());
+          } catch {}
+          if (!buf && retry < 2) await new Promise(r => setTimeout(r, 400 * (retry + 1)));
+        }
+        if (!buf) throw new Error(`分片 ${idx + 1} 读取失败`);
+        chunks[idx] = buf;
         done++;
         onProgress?.(Math.round((done / totalChunks) * 100));
       }
@@ -462,6 +470,7 @@
     uploadBinaryChunked,
     downloadBinaryChunked,
     hashRoom,
+    getRoomHash: () => engine.roomHash,
     getDeviceId: () => MY_DEVICE_ID,
     isConnected: () => !!engine.roomHash,
     isPartnerConnected: () => engine.partnerSeenTs > 0,
