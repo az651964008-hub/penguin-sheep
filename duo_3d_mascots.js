@@ -252,6 +252,9 @@
     const clock = new THREE.Clock();
     const tick = () => {
       requestAnimationFrame(tick);
+      // P2-7 省电优化：页面隐藏或切离「💕 我们」首页时暂停首页 3D 头像渲染，避免 GPU 空转耗电
+      const coupleActive = document.getElementById('viewCouple')?.classList.contains('active');
+      if (document.hidden || !coupleActive) return;
       const dt = Math.min(0.05, clock.getDelta());
       const t = clock.getElapsedTime();
       miniStages.forEach((st, hostId) => {

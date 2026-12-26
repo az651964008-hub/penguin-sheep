@@ -37,13 +37,15 @@
         A: { weather: true, presence: true, fun: true },
         B: { weather: true, presence: true, fun: true },
       },
+      goodnight: { date: '', A: 0, B: 0 },
     };
   }
 
   let data = loadPlus();
   if (!data.consent) data.consent = { A: { weather: true, presence: true, fun: true }, B: { weather: true, presence: true, fun: true } };
+  if (!data.goodnight) data.goodnight = { date: '', A: 0, B: 0 };
 
-  // 大容量照片记忆（IndexedDB 持久化 + 分页渲染 + 自动翻页相框）
+  // 大容量照片记忆（IndexedDB 持久化 + 分页渲染 + 按年月时间轴分组 + 明信片导出 + 自动翻页相框）
   let photos = []; // { id, thumb, full, caption, tag, city, weather, by, role, date, ts }
   let deletedPhotoIds = [];
   try { deletedPhotoIds = JSON.parse(localStorage.getItem('ps_deleted_photos_v1') || '[]'); } catch {}
@@ -51,6 +53,7 @@
   const fetchingPhotoIds = new Set();
   let photoPage = 1;
   let photoFilter = '全部';
+  let photoMonthFilter = 'all';
   let autoFlipTimer = null;
   let slideshowIdx = 0;
   let slideshowTimer = null;
@@ -174,12 +177,35 @@
     });
   }
 
+  function getPhotoMonthKey(p) {
+    if (p?.date && /^\d{4}-\d{2}/.test(p.date)) return p.date.slice(0, 7);
+    const d = new Date(p?.ts || Date.now());
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  }
+  function fmtMonthLabel(ym) {
+    const [y, m] = String(ym || '').split('-');
+    return y && m ? `${y}年${Number(m)}月` : ym;
+  }
+
+  function refreshPhotoMonthOptions() {
+    const sel = $('selPhotoMonth');
+    if (!sel) return;
+    const months = Array.from(new Set(photos.map(getPhotoMonthKey))).sort().reverse();
+    if (photoMonthFilter !== 'all' && !months.includes(photoMonthFilter)) photoMonthFilter = 'all';
+    sel.innerHTML = '<option value="all">📅 全部月份</option>' + months.map(m => `<option value="${m}">${fmtMonthLabel(m)}</option>`).join('');
+    sel.value = photoMonthFilter;
+  }
+
   function getFilteredPhotos() {
-    if (photoFilter === '全部') return photos;
-    return photos.filter(p => (p.tag || '日常') === photoFilter);
+    return photos.filter(p => {
+      if (photoFilter !== '全部' && (p.tag || '日常') !== photoFilter) return false;
+      if (photoMonthFilter !== 'all' && getPhotoMonthKey(p) !== photoMonthFilter) return false;
+      return true;
+    });
   }
 
   function renderPhotos() {
+    refreshPhotoMonthOptions();
     const host = $('photoGallery');
     if (!host) return;
     const list = getFilteredPhotos();
@@ -196,7 +222,14 @@
     }
 
     const slice = list.slice((photoPage - 1) * PAGE_SIZE, photoPage * PAGE_SIZE);
-    host.innerHTML = slice.map(p => `
+    let lastYm = '', html = '';
+    slice.forEach(p => {
+      const ym = getPhotoMonthKey(p);
+      if (ym !== lastYm) {
+        lastYm = ym;
+        html += `<div class="photo-month-divider">📅 ${fmtMonthLabel(ym)}</div>`;
+      }
+      html += `
       <div class="postcard-item" data-pid="${p.id}">
         <div class="pc-img-wrap" data-act="view">
           <img src="${p.thumb || p.full}" alt="照片记忆" loading="lazy" />
@@ -208,8 +241,9 @@
           <div class="pc-caption">${esc(p.caption || '我们的珍贵瞬间 💕')}</div>
           <div class="pc-meta"><span>${p.role === 'B' ? '🐑' : '🐧'} ${esc(p.by)}</span><span>${esc(p.date)}</span></div>
         </div>
-      </div>
-    `).join('');
+      </div>`;
+    });
+    host.innerHTML = html;
 
     host.querySelectorAll('.postcard-item').forEach(node => {
       const pid = node.dataset.pid;
@@ -287,6 +321,138 @@
       renderLightboxFrame();
     }, 4000);
     if ($('btnLbAutoPlay')) $('btnLbAutoPlay').textContent = '⏸ 停止自动翻页';
+  }
+
+  // P2-6 一键生成精美拍立得情侣明信片图并保存
+  async function exportCurrentPhotoPostcard() {
+    const list = getFilteredPhotos();
+    const p = list[slideshowIdx];
+    if (!p) return;
+    try {
+      const img = await new Promise((resolve, reject) => {
+        const im = new Image();
+        im.onload = () => resolve(im);
+        im.onerror = reject;
+        im.src = p.full || p.thumb;
+      });
+      const W = 960, H = 1180;
+      const c = document.createElement('canvas'); c.width = W; c.height = H;
+      const ctx = c.getContext('2d');
+      // 柔和渐变相纸底
+      const bg = ctx.createLinearGradient(0, 0, W, H);
+      bg.addColorStop(0, '#f0f7ff'); bg.addColorStop(0.5, '#ffffff'); bg.addColorStop(1, '#fff0f7');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+      // 白色拍立得主体卡
+      ctx.save();
+      ctx.shadowColor = 'rgba(100,116,180,0.18)'; ctx.shadowBlur = 32; ctx.shadowOffsetY = 12;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(54, 54, W - 108, H - 108);
+      ctx.restore();
+
+      // 照片区域（居中裁切填充）
+      const px = 86, py = 86, pw = W - 172, ph = 780;
+      ctx.save();
+      ctx.beginPath(); ctx.rect(px, py, pw, ph); ctx.clip();
+      const sc = Math.max(pw / img.width, ph / img.height);
+      const dw = img.width * sc, dh = img.height * sc;
+      ctx.drawImage(img, px + (pw - dw) / 2, py + (ph - dh) / 2, dw, dh);
+      ctx.restore();
+
+      // 右上角邮戳徽章
+      ctx.save();
+      ctx.strokeStyle = 'rgba(219, 39, 119, 0.72)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(W - 146, 152, 48, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.88)'; ctx.fill();
+      ctx.fillStyle = '#db2777'; ctx.textAlign = 'center';
+      ctx.font = 'bold 18px "PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.fillText('企鹅 × 小羊', W - 146, 146);
+      ctx.font = '14px "PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.fillText(p.date || '', W - 146, 168);
+      ctx.restore();
+
+      // 底部手写感心情与双城邮戳信息
+      ctx.fillStyle = '#1e293b'; ctx.textAlign = 'left';
+      ctx.font = 'bold 34px "PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.fillText(String(p.caption || '我们的珍贵瞬间 💕').slice(0, 26), 92, 944);
+
+      ctx.fillStyle = '#64748b';
+      ctx.font = '24px "PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.fillText(`${p.role === 'B' ? '🐑' : '🐧'} ${p.by || ''} · ${p.city || ''} ${p.weather || ''}`, 92, 1000);
+
+      ctx.fillStyle = '#db2777';
+      ctx.font = 'bold 21px "PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.fillText(`🏷️ ${p.tag || '日常'}   |   企鹅与小羊 · 双城情侣小屋 纪念明信片`, 92, 1068);
+
+      const url = c.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `penguin_sheep_postcard_${p.date || Date.now()}.png`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      bridge()?.hearts(10, ['💌', '📸', '✨']);
+      bridge()?.toast('💌 已生成并保存情侣纪念明信片！');
+    } catch {
+      bridge()?.toast('⚠️ 生成明信片失败，请重试');
+    }
+  }
+
+  // ==================== 🌙 P2-5 今晚双人晚安打卡（两人各点一次拼成完整满月） ====================
+  function getTodayLocalKey() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  function ensureTodayGoodnight() {
+    const today = getTodayLocalKey();
+    if (!data.goodnight || data.goodnight.date !== today) {
+      data.goodnight = { date: today, A: 0, B: 0 };
+    }
+    return data.goodnight;
+  }
+  function renderGoodnightCard() {
+    const card = $('goodnightCard');
+    if (!card) return;
+    const gn = ensureTodayGoodnight();
+    const myRole = bridge() ? bridge().getRole() : 'A';
+    const ptRole = myRole === 'A' ? 'B' : 'A';
+    const myDone = !!gn[myRole], ptDone = !!gn[ptRole];
+    const bothDone = myDone && ptDone;
+    const ptName = bridge()?.getPartnerName ? bridge().getPartnerName() : (ptRole === 'B' ? '小羊' : '企鹅');
+
+    card.classList.toggle('full-moon', bothDone);
+    if ($('gnMoonBadge')) $('gnMoonBadge').textContent = bothDone ? '🌕' : (myDone ? '🌗' : (ptDone ? '🌓' : '🌘'));
+    if ($('gnTitle')) {
+      $('gnTitle').textContent = bothDone
+        ? '🌕 今晚双城满月已点亮！'
+        : (myDone ? `🌗 你已晚安打卡，等 ${ptName} 拼另一半` : (ptDone ? `🌓 ${ptName} 已道晚安，快去拼满月！` : '今晚晚安打卡 · 一起拼月亮'));
+    }
+    if ($('gnSub')) {
+      $('gnSub').textContent = bothDone
+        ? '企鹅与小羊今晚都互道晚安啦，梦里见 ✨💕'
+        : (myDone ? '已通知 TA 一起早点休息，盖好被子哦 🌙' : (ptDone ? 'TA 正在等你点亮今晚的另一半月亮 💗' : '企鹅与小羊今晚都点一下，点亮双城满月 ✨'));
+    }
+    const btn = $('btnGoodnightCheckin');
+    if (btn) {
+      btn.classList.toggle('checked', myDone);
+      btn.textContent = bothDone ? '🌕 满月啦' : (myDone ? '✅ 已道晚安' : '🌙 晚安打卡');
+    }
+  }
+  function triggerGoodnightCheckin() {
+    const gn = ensureTodayGoodnight();
+    const myRole = bridge() ? bridge().getRole() : 'A';
+    const ptRole = myRole === 'A' ? 'B' : 'A';
+    if (gn[myRole]) {
+      bridge()?.toast(gn[ptRole] ? '🌕 今晚你们已经拼成满月啦，安心好梦 💕' : '🌙 你今晚已经打过卡啦，等 TA 一起来拼满月~');
+      return;
+    }
+    gn[myRole] = Date.now();
+    save();
+    renderGoodnightCard();
+    emit('goodnight_checkin', { date: gn.date, role: myRole, ts: gn[myRole] });
+    const both = !!(gn.A && gn.B);
+    bridge()?.hearts(both ? 20 : 10, both ? ['🌕', '✨', '💕', '🐧', '🐑'] : ['🌙', '✨', '💕']);
+    bridge()?.toast(both ? '🌕 哇！你们拼出了今晚的完整双城满月，晚安好梦 💕' : '🌙 晚安打卡成功！等 TA 打卡一起点亮满月~');
   }
 
   // ==================== 彼此共享约定（双方同意才能互看） ====================
@@ -656,7 +822,23 @@
       if (!deletedPhotoIds.includes(p.id)) { deletedPhotoIds.push(p.id); saveDeletedPhotos(); }
       deletePhotoFromDb(p.id);
       renderPhotos();
+    } else if (evt.type === 'goodnight_checkin' && p.date && p.role) {
+      const gn = ensureTodayGoodnight();
+      if (p.date === gn.date) {
+        gn[p.role] = Math.max(gn[p.role] || 0, p.ts || Date.now());
+        renderGoodnightCard();
+        if (fromPartner && bridge()) {
+          const both = !!(gn.A && gn.B);
+          bridge().hearts(both ? 18 : 10, both ? ['🌕', '✨', '💕'] : ['🌙', '✨']);
+          bridge().toast(both ? '🌕 TA 也道晚安啦！今晚双城满月已点亮 💕' : `🌙 ${evt.fromName || 'TA'} 刚刚晚安打卡了，快来拼满月！`);
+        }
+      }
     } else if (evt.type === 'plus_snapshot' && fromPartner) {
+      if (p.goodnight && p.goodnight.date === getTodayLocalKey()) {
+        const gn = ensureTodayGoodnight();
+        const ptR = bridge() && bridge().getRole() === 'A' ? 'B' : 'A';
+        if (p.goodnight[ptR]) gn[ptR] = Math.max(gn[ptR] || 0, p.goodnight[ptR]);
+      }
       if (p.period && (p.period.updatedAt || 0) > (data.period.updatedAt || 0)) data.period = p.period;
       if (Array.isArray(p.anniversaries) && p.anniversaries.length > data.anniversaries.length) data.anniversaries = p.anniversaries;
       if (p.consent) {
@@ -688,6 +870,7 @@
 
   function renderAllPlus() {
     renderWxStatuses();
+    renderGoodnightCard();
     renderConsentUI();
     renderPeriod();
     renderAnniversaries();
@@ -701,9 +884,10 @@
     loadPhotosFromDb();
     renderAllPlus();
 
-    // 微信状态弹窗
+    // 微信状态弹窗 & 今晚晚安打卡
     $('btnOpenMyStatus')?.addEventListener('click', openWxStatusDrawer);
     $('btnQuickSetStatus')?.addEventListener('click', openWxStatusDrawer);
+    $('btnGoodnightCheckin')?.addEventListener('click', triggerGoodnightCheckin);
     $('btnCloseWxStatus')?.addEventListener('click', () => $('wxStatusDrawer')?.classList.remove('open'));
     $('wxStatusDrawer')?.addEventListener('click', e => { if (e.target === $('wxStatusDrawer')) $('wxStatusDrawer').classList.remove('open'); });
     $('btnSaveWxStatus')?.addEventListener('click', () => {
@@ -837,6 +1021,11 @@
       photoPage = 1;
       renderPhotos();
     }));
+    $('selPhotoMonth')?.addEventListener('change', e => {
+      photoMonthFilter = e.target.value || 'all';
+      photoPage = 1;
+      renderPhotos();
+    });
 
     $('btnPhotoPrev')?.addEventListener('click', () => { if (photoPage > 1) { photoPage--; renderPhotos(); } });
     $('btnPhotoNext')?.addEventListener('click', () => {
@@ -846,11 +1035,12 @@
     $('btnToggleAutoFlip')?.addEventListener('click', toggleListAutoFlip);
     $('btnOpenPhotoFrame')?.addEventListener('click', () => openPhotoLightbox(0, true));
 
-    // 全屏电子相框控制
+    // 全屏电子相框控制 + 一键导出情侣明信片
     $('btnCloseLightbox')?.addEventListener('click', () => { stopSlideshowTimer(); $('photoLightbox')?.classList.remove('open'); });
     $('btnLbPrev')?.addEventListener('click', () => { const n = getFilteredPhotos().length; if (n) { slideshowIdx = (slideshowIdx - 1 + n) % n; renderLightboxFrame(); } });
     $('btnLbNext')?.addEventListener('click', () => { const n = getFilteredPhotos().length; if (n) { slideshowIdx = (slideshowIdx + 1) % n; renderLightboxFrame(); } });
     $('btnLbAutoPlay')?.addEventListener('click', () => { if (slideshowTimer) stopSlideshowTimer(); else startSlideshowTimer(); });
+    $('btnLbSavePostcard')?.addEventListener('click', exportCurrentPhotoPostcard);
   }
 
   function getAiSummary() {

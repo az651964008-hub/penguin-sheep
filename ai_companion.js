@@ -237,17 +237,20 @@
       const avatar = isUser ? (m.senderRole === 'B' ? '🐑' : (m.senderRole === 'A' ? '🐧' : (role === 'B' ? '🐑' : '🐧'))) : '🤖';
       const actionsHtml = (m.executed && m.executed.length)
         ? `<div class="ai-exec-tags">${m.executed.map(x => `<span>⚡ ${esc(x)}</span>`).join('')}</div>` : '';
+      const textHtml = esc(m.text).replace(/\n/g, '<br/>') + (m.streaming ? '<span class="ai-typing-cursor"></span>' : '');
       return `
-        <div class="ai-msg ${isUser ? 'user' : 'bot'}">
+        <div class="ai-msg ${isUser ? 'user' : 'bot'}" data-mid="${esc(m.id)}">
           <div class="ai-avatar">${avatar}</div>
           <div class="ai-bubble">
             ${!isUser || st.activeSpace === 'shared' ? `<div class="ai-sender">${esc(m.fromName || (isUser ? '我' : 'AI'))}</div>` : ''}
-            <div class="ai-text">${esc(m.text).replace(/\n/g, '<br/>')}</div>
+            <div class="ai-text">${textHtml}</div>
             ${actionsHtml}
-            ${!isUser && idx > 0 ? `<div class="ai-bubble-acts">
-              <button type="button" data-act="copy" data-idx="${idx}">📋 复制</button>
-              <button type="button" data-act="memo_shared" data-idx="${idx}">💕 记入共同记忆</button>
-              ${st.activeSpace === 'private' ? `<button type="button" data-act="memo_priv" data-idx="${idx}">🔒 记入个人记忆</button>` : ''}
+            ${!isUser && !m.pending && !m.streaming && idx > 0 ? `<div class="ai-bubble-acts">
+              <button type="button" data-act="copy" data-idx="${idx}">📋 复制去微信</button>
+              <button type="button" data-act="to_note" data-idx="${idx}">📝 贴便利贴</button>
+              <button type="button" data-act="to_poke" data-idx="${idx}">💌 拍给TA</button>
+              <button type="button" data-act="memo_shared" data-idx="${idx}">💕 记入共同</button>
+              ${st.activeSpace === 'private' ? `<button type="button" data-act="memo_priv" data-idx="${idx}">🔒 个人记忆</button>` : ''}
             </div>` : ''}
           </div>
         </div>
@@ -257,7 +260,21 @@
 
     box.querySelectorAll('[data-act="copy"]').forEach(btn => btn.addEventListener('click', async () => {
       try { await navigator.clipboard.writeText(msgs[Number(btn.dataset.idx)]?.text || ''); } catch {}
-      window.BunnyBridge?.toast('📋 已复制话术');
+      window.BunnyBridge?.toast('📋 已复制，去微信直接粘贴发给 TA 吧~');
+    }));
+    box.querySelectorAll('[data-act="to_note"]').forEach(btn => btn.addEventListener('click', () => {
+      const txt = (msgs[Number(btn.dataset.idx)]?.text || '').replace(/\s+/g, ' ').trim().slice(0, 78);
+      if (!txt) return;
+      window.BunnyBridge?.publish('note', { text: txt });
+      window.BunnyBridge?.hearts(6, ['📝', '💕']);
+      window.BunnyBridge?.toast('📝 已一键贴上首页暖心便利贴墙！');
+    }));
+    box.querySelectorAll('[data-act="to_poke"]').forEach(btn => btn.addEventListener('click', () => {
+      const txt = (msgs[Number(btn.dataset.idx)]?.text || '').replace(/\s+/g, ' ').trim().slice(0, 56);
+      if (!txt) return;
+      window.BunnyBridge?.publish('poke', { text: txt });
+      window.BunnyBridge?.hearts(8, ['💌', '🐧', '🐑']);
+      window.BunnyBridge?.toast('💌 已一键作为拍一拍发给 TA！');
     }));
     box.querySelectorAll('[data-act="memo_shared"]').forEach(btn => btn.addEventListener('click', () => {
       const txt = (msgs[Number(btn.dataset.idx)]?.text || '').slice(0, 120); if (!txt) return;
@@ -345,15 +362,32 @@
       }
 
       const { cleanText, executed } = parseAndExecuteActions(replyRaw);
+      const finalText = cleanText || '已帮你操作完成啦 ✨';
       const botMsg = {
         id: pendingId,
         role: 'assistant',
         fromName: st.activeSpace === 'shared' ? '🤖 共同管家' : (role === 'B' ? '🐑 小羊秘密军师' : '🐧 企鹅秘密军师'),
-        text: cleanText || '已帮你操作完成啦 ✨',
+        text: '',
         executed,
+        streaming: true,
         ts: Date.now(),
       };
       msgs[msgs.length - 1] = botMsg;
+      renderChat();
+
+      // 流畅逐字打字机输出（大段文字自动提速，总耗时控制在 ~1.1s 内不拖沓）
+      const step = Math.max(2, Math.ceil(finalText.length / 42));
+      for (let i = step; i < finalText.length; i += step) {
+        botMsg.text = finalText.slice(0, i);
+        const node = document.querySelector(`.ai-msg[data-mid="${pendingId}"] .ai-text`);
+        if (node) {
+          node.innerHTML = esc(botMsg.text).replace(/\n/g, '<br/>') + '<span class="ai-typing-cursor"></span>';
+          const box = $('aiChatBox'); if (box) box.scrollTop = box.scrollHeight;
+        }
+        await new Promise(r => setTimeout(r, 22));
+      }
+      botMsg.text = finalText;
+      delete botMsg.streaming;
       if (st.activeSpace === 'shared') window.BunnyBridge?.publish('ai_shared_msg', botMsg);
       if (executed.length) window.BunnyBridge?.toast('⚡ AI 已自动完成：' + executed[0]);
     } catch (err) {

@@ -8,7 +8,10 @@
   // 4. 一键踢出销毁机制（向旧房间广播 room_kicked + 封锁旧槽位，仅驱逐其他设备）
 
   const KVDB_BUCKET = '5suUU7Br19ruZoxMcAWjJp';
-  const EMQX_WSS = 'wss://broker.emqx.io:8084/mqtt';
+  const MQTT_BROKERS = [
+    { url: 'wss://broker.emqx.io:8084/mqtt', label: 'EMQX' },
+    { url: 'wss://test.mosquitto.org:8081/mqtt', label: 'Mosquitto' },
+  ];
   const MAX_OUTBOX = 45;
   const MAX_KV_BYTES = 180000;
   const AUDIO_CHUNK_SIZE = 500 * 1024; // 500KB/片（4G/5G 手机网络更稳定，10MB 仅 20 片）
@@ -74,16 +77,21 @@
   }
 
   class MiniMqttClient {
-    constructor(url, topic, onMessage, onState) {
-      this.url = url; this.topic = topic; this.onMessage = onMessage; this.onState = onState;
+    constructor(brokers, topic, onMessage, onState) {
+      this.brokers = Array.isArray(brokers) ? brokers : [{ url: brokers, label: 'MQTT' }];
+      this.brokerIdx = 0;
+      this.failCount = 0;
+      this.topic = topic; this.onMessage = onMessage; this.onState = onState;
       this.ws = null; this.closed = false; this.connected = false;
       this.pingTimer = null; this.reconnTimer = null; this.buf = new Uint8Array(0); this.mid = 1;
       this.connect();
     }
+    get currentBroker() { return this.brokers[this.brokerIdx % this.brokers.length]; }
     connect() {
       if (this.closed) return;
       try {
-        const ws = new WebSocket(this.url, ['mqtt']);
+        const cur = this.currentBroker;
+        const ws = new WebSocket(cur.url, ['mqtt']);
         ws.binaryType = 'arraybuffer';
         this.ws = ws;
         ws.onopen = () => {
@@ -99,14 +107,20 @@
         ws.onclose = () => {
           this.connected = false;
           clearInterval(this.pingTimer);
-          this.onState?.(false);
+          this.failCount++;
+          if (this.failCount >= 2 && this.brokers.length > 1) {
+            this.brokerIdx = (this.brokerIdx + 1) % this.brokers.length;
+            this.failCount = 0;
+          }
+          this.onState?.(false, this.currentBroker.label);
           if (!this.closed) {
             clearTimeout(this.reconnTimer);
-            this.reconnTimer = setTimeout(() => this.connect(), 3500);
+            const delay = Math.min(18000, 2500 * Math.pow(1.4, Math.min(5, this.failCount)));
+            this.reconnTimer = setTimeout(() => this.connect(), delay);
           }
         };
         ws.onerror = () => { try { ws.close(); } catch {} };
-      } catch { this.onState?.(false); }
+      } catch { this.onState?.(false, this.currentBroker.label); }
     }
     drain() {
       while (this.buf.length >= 2) {
@@ -120,12 +134,13 @@
         const type = header >> 4;
         if (type === 2 && body.length >= 2 && body[1] === 0) {
           this.connected = true;
+          this.failCount = 0;
           this.subscribe(this.topic);
           clearInterval(this.pingTimer);
           this.pingTimer = setInterval(() => {
             if (this.ws && this.ws.readyState === 1) { try { this.ws.send(new Uint8Array([0xc0, 0x00])); } catch {} }
           }, 25000);
-          this.onState?.(true);
+          this.onState?.(true, this.currentBroker.label);
         } else if (type === 3) {
           const qos = (header >> 1) & 0x03;
           if (body.length < 2) continue;
@@ -247,9 +262,14 @@
     mqtt: null,
     mqttOnline: false,
     kvOnline: false,
+    brokerLabel: 'EMQX',
+    lastSyncTs: 0,
+    pendingFlush: false,
+    lastError: '',
     partnerSeenTs: 0,
     pollTimer: null,
     flushTimer: null,
+    retryTimer: null,
     outbox: [],
     onEvent: null,
     onStatus: null,
@@ -288,14 +308,36 @@
       delete lightSnap.plus.avatars;
       body = JSON.stringify({ role: engine.role, deviceId: MY_DEVICE_ID, updatedAt: Date.now(), snap: lightSnap, events: events.slice(-15) });
     }
-    try {
-      const res = await fetch(kvUrl(engine.role), {
-        method: 'PUT',
-        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-        body,
-      });
-      if (res.ok) { engine.kvOnline = true; notifyStatus(); }
-    } catch {}
+    let flushed = false;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await fetch(kvUrl(engine.role), {
+          method: 'PUT',
+          headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+          body,
+        });
+        if (res.ok) {
+          flushed = true;
+          engine.kvOnline = true;
+          engine.pendingFlush = false;
+          engine.lastSyncTs = Date.now();
+          engine.lastError = '';
+          notifyStatus();
+          break;
+        }
+        engine.lastError = `HTTP ${res.status}`;
+      } catch (e) {
+        engine.lastError = e?.message || 'network';
+      }
+      if (attempt === 0) await new Promise(r => setTimeout(r, 900));
+    }
+    if (!flushed) {
+      engine.pendingFlush = true;
+      notifyStatus();
+      clearTimeout(engine.retryTimer);
+      engine.retryTimer = setTimeout(() => { if (engine.roomHash && engine.pendingFlush) flushMySlot(); }, 8000);
+    }
+    return flushed;
   }
 
   function scheduleFlush(immediate = false) {
@@ -341,6 +383,8 @@
       if (data.updatedAt && data.updatedAt > engine.partnerSeenTs) {
         engine.partnerSeenTs = data.updatedAt;
       }
+      engine.lastSyncTs = Date.now();
+      engine.lastError = '';
       if (data.snap) applyPartnerSnapshot(data.snap, ptRole, data.updatedAt || Date.now());
       if (Array.isArray(data.events)) {
         data.events.forEach(ev => engine.onEvent?.(ev, !isInitial));
@@ -401,7 +445,7 @@
 
     const mqttTopic = `penguin_sheep_v5/${engine.roomHash}/evt`;
     engine.mqtt = new MiniMqttClient(
-      EMQX_WSS,
+      MQTT_BROKERS,
       mqttTopic,
       rawText => {
         try {
@@ -414,18 +458,21 @@
           }
           if (ev.role && ev.role !== engine.role) {
             engine.partnerSeenTs = Math.max(engine.partnerSeenTs, ev.ts || Date.now());
+            engine.lastSyncTs = Date.now();
             engine.onEvent?.(ev, true);
             notifyStatus();
           }
         } catch {}
       },
-      connected => {
+      (connected, brokerLabel) => {
         engine.mqttOnline = connected;
+        if (brokerLabel) engine.brokerLabel = brokerLabel;
         notifyStatus();
         if (connected) {
           const snap = engine.getSnapshot ? engine.getSnapshot() : {};
           if (snap.profile) publishRaw({ id: 'hello_' + Date.now().toString(36), type: 'profile', role: engine.role, fromName: snap.profile.name, ts: Date.now(), payload: snap.profile }, false);
           if (snap.plus) publishRaw({ id: 'psnap_' + Date.now().toString(36), type: 'plus_snapshot', role: engine.role, fromName: snap.profile?.name, ts: Date.now(), payload: snap.plus }, false);
+          if (engine.pendingFlush) scheduleFlush(true);
         }
       }
     );
@@ -435,11 +482,20 @@
     engine.pollTimer = setInterval(() => pullPartnerSlot(false), 6000);
   }
 
+  // 网络恢复自动补发离线队列 + 立即拉取对方最新状态
+  window.addEventListener('online', () => {
+    if (!engine.roomHash) return;
+    if (engine.mqtt && !engine.mqttOnline) engine.mqtt.connect();
+    scheduleFlush(true);
+    pullPartnerSlot(false);
+  });
+
   function stop() {
     if (engine.mqtt) { engine.mqtt.close(); engine.mqtt = null; }
     clearInterval(engine.pollTimer); engine.pollTimer = null;
     clearTimeout(engine.flushTimer); engine.flushTimer = null;
-    engine.mqttOnline = false; engine.kvOnline = false; engine.roomHash = '';
+    clearTimeout(engine.retryTimer); engine.retryTimer = null;
+    engine.mqttOnline = false; engine.kvOnline = false; engine.pendingFlush = false; engine.roomHash = '';
   }
 
   function publishRaw(evt, persist = true) {
@@ -462,7 +518,7 @@
     start,
     stop,
     publish: evt => publishRaw(evt, true),
-    flushNow: () => scheduleFlush(true),
+    flushNow: () => flushMySlot(),
     pullNow: () => pullPartnerSlot(false),
     kickOldRoom,
     putJsonBlob,
@@ -474,5 +530,13 @@
     getDeviceId: () => MY_DEVICE_ID,
     isConnected: () => !!engine.roomHash,
     isPartnerConnected: () => engine.partnerSeenTs > 0,
+    getDiagnostics: () => ({
+      mqttOnline: engine.mqttOnline,
+      kvOnline: engine.kvOnline,
+      brokerLabel: engine.brokerLabel,
+      lastSyncTs: engine.lastSyncTs,
+      pendingCount: engine.pendingFlush ? engine.outbox.length : 0,
+      lastError: engine.lastError,
+    }),
   };
 })();

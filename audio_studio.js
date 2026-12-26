@@ -151,10 +151,32 @@
       const AC = window.AudioContext || window.webkitAudioContext;
       st.ctx = new AC();
       st.masterGain = st.ctx.createGain();
-      st.masterGain.gain.value = 1.0;
+      st.masterGain.gain.setValueAtTime(0.001, st.ctx.currentTime);
       st.masterGain.connect(st.ctx.destination);
     }
     if (st.ctx.state === 'suspended') st.ctx.resume().catch(() => {});
+  }
+
+  function fadeInMasterGain(duration = 1.2) {
+    if (!st.ctx || !st.masterGain) return;
+    const now = st.ctx.currentTime;
+    try {
+      st.masterGain.gain.cancelScheduledValues(now);
+      st.masterGain.gain.setValueAtTime(0.001, now);
+      st.masterGain.gain.linearRampToValueAtTime(1.0, now + duration);
+    } catch {}
+  }
+
+  function fadeInAudioEl(el, targetVol, durationMs = 1100) {
+    if (!el) return;
+    clearInterval(st.fadeTimer);
+    const startTs = performance.now();
+    el.volume = 0.01;
+    st.fadeTimer = setInterval(() => {
+      const k = Math.min(1, (performance.now() - startTs) / durationMs);
+      el.volume = Math.max(0.01, Math.min(1, targetVol * k));
+      if (k >= 1) { clearInterval(st.fadeTimer); st.fadeTimer = null; }
+    }, 45);
   }
 
   function ensureAudioEl() {
@@ -218,6 +240,7 @@
     };
 
     st.isMusicPlaying = true; st.waitingFirstGesture = false;
+    fadeInMasterGain(1.3);
     if ($('audioCurTime')) $('audioCurTime').textContent = 'LIVE';
     if ($('audioDurTime')) $('audioDurTime').textContent = '∞';
     if ($('audioSeekBar')) $('audioSeekBar').value = 50;
@@ -283,6 +306,7 @@
 
     try {
       await el.play();
+      fadeInAudioEl(el, st.musicVol, 1100);
       st.isMusicPlaying = true; st.waitingFirstGesture = false;
       loadLyricsForTrack(trk);
       if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: trk.name, artist: '企鹅与小羊 · 双城BGM' });
@@ -617,14 +641,18 @@
 
   function setupAutoPlayUnlock() {
     if (!st.autoPlay || !getCurrentTrack()) return;
-    playTrackById(st.currentTrackId, true);
+    // P2-8 静默待机：不在页面首次加载时强行创建 AudioContext 触发浏览器警告，改为首次轻触或微信桥接就绪时柔和淡入播放
+    st.waitingFirstGesture = true;
+    syncMusicUI();
     const onFirstGesture = () => {
       if (st.autoPlay && st.waitingFirstGesture && !st.isMusicPlaying) playTrackById(st.currentTrackId, false);
       window.removeEventListener('pointerdown', onFirstGesture, true);
       window.removeEventListener('touchstart', onFirstGesture, true);
+      document.removeEventListener('WeixinJSBridgeReady', onFirstGesture, false);
     };
     window.addEventListener('pointerdown', onFirstGesture, true);
     window.addEventListener('touchstart', onFirstGesture, true);
+    document.addEventListener('WeixinJSBridgeReady', onFirstGesture, false);
   }
 
   async function applyRemoteEvent(evt) {

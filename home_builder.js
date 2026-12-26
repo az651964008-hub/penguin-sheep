@@ -175,6 +175,63 @@
   let lastSceneSig = '';
   const MAX_UNDO_STEPS = 25;
   const undoStack = []; // [{ label, activeRoomId, rooms }]
+  const redoStack = []; // [{ label, activeRoomId, rooms }]
+
+  const LIGHT_MOODS = {
+    day:    { label: '☀️ 白天柔光', hemiTop: 0xfffbf2, hemiBot: 0xd9c2a6, hemiInt: 0.92, keyCol: 0xfff4e0, keyInt: 1.15, rimCol: 0xdceeff, rimInt: 0.38, exp: 1.14, stageBg: 'radial-gradient(circle at 50% 25%, #fff5ee 0%, #e0f2fe 58%, #fce7f3 100%)' },
+    sunset: { label: '🌇 傍晚暖灯', hemiTop: 0xffd1a8, hemiBot: 0xa86f68, hemiInt: 0.78, keyCol: 0xff9b54, keyInt: 1.02, rimCol: 0xf472b6, rimInt: 0.42, exp: 1.04, stageBg: 'radial-gradient(circle at 50% 22%, #ffedd5 0%, #fbcfe8 54%, #c4b5fd 100%)' },
+    night:  { label: '🌙 深夜氛围', hemiTop: 0x8ea7e9, hemiBot: 0x3b2c4e, hemiInt: 0.56, keyCol: 0x9bb8ff, keyInt: 0.48, rimCol: 0xffb86c, rimInt: 0.58, exp: 0.92, stageBg: 'radial-gradient(circle at 50% 20%, #312e81 0%, #1e1b4b 62%, #0f172a 100%)' },
+  };
+
+  const QUICK_FURN_PRESETS = {
+    sofa: {
+      name: '奶油双人沙发',
+      parts: [
+        { shape: 'box', pos: [0, 0.32, 0], size: [2.2, 0.48, 0.98], color: '#f8efe4' },
+        { shape: 'box', pos: [0, 0.78, -0.36], size: [2.2, 0.68, 0.24], color: '#f4e7d8' },
+        { shape: 'box', pos: [-1.0, 0.58, 0.02], size: [0.22, 0.52, 0.96], color: '#efe0ce' },
+        { shape: 'box', pos: [1.0, 0.58, 0.02], size: [0.22, 0.52, 0.96], color: '#efe0ce' },
+        { shape: 'sphere', pos: [-0.55, 0.68, -0.08], size: [0.44, 0.38, 0.28], color: '#f9a8d4' },
+        { shape: 'sphere', pos: [0.55, 0.68, -0.08], size: [0.44, 0.38, 0.28], color: '#93c5fd' },
+      ],
+    },
+    lamp: {
+      name: '暖光落地灯',
+      parts: [
+        { shape: 'cylinder', pos: [0, 0.06, 0], size: [0.58, 0.1, 0.58], color: '#d4a373', metal: true },
+        { shape: 'cylinder', pos: [0, 1.15, 0], size: [0.08, 2.2, 0.08], color: '#e2c290', metal: true },
+        { shape: 'cylinder', pos: [0, 2.26, 0], size: [0.55, 0.46, 0.72], color: '#fff3d6', emissive: '#ffcf7d' },
+      ],
+    },
+    plant: {
+      name: '龟背竹盆栽',
+      parts: [
+        { shape: 'cylinder', pos: [0, 0.3, 0], size: [0.58, 0.58, 0.42], color: '#f3ebe0' },
+        { shape: 'cylinder', pos: [0, 0.85, 0], size: [0.1, 0.75, 0.12], color: '#6b8e4e' },
+        { shape: 'sphere', pos: [0, 1.38, 0], size: [0.95, 0.78, 0.92], color: '#4d7c4f' },
+        { shape: 'sphere', pos: [-0.36, 1.18, 0.25], size: [0.58, 0.46, 0.58], color: '#659b5e' },
+        { shape: 'sphere', pos: [0.38, 1.24, -0.18], size: [0.55, 0.48, 0.55], color: '#588c53' },
+      ],
+    },
+    table: {
+      name: '原木圆茶几',
+      parts: [
+        { shape: 'cylinder', pos: [0, 0.52, 0], size: [1.35, 0.1, 1.35], color: '#d4a373' },
+        { shape: 'cylinder', pos: [0, 0.26, 0], size: [0.22, 0.5, 0.36], color: '#b5835a' },
+        { shape: 'cylinder', pos: [-0.22, 0.64, 0.08], size: [0.22, 0.16, 0.18], color: '#ffffff', glossy: true },
+        { shape: 'cylinder', pos: [0.22, 0.66, -0.1], size: [0.22, 0.18, 0.18], color: '#fbcfe8', glossy: true },
+      ],
+    },
+    heart: {
+      name: '浪漫爱心气球',
+      parts: [
+        { shape: 'cylinder', pos: [0, 0.65, 0], size: [0.03, 1.3, 0.03], color: '#fda4af' },
+        { shape: 'sphere', pos: [-0.26, 1.56, 0], size: [0.68, 0.68, 0.5], color: '#ec4899', glossy: true, emissive: '#be185d' },
+        { shape: 'sphere', pos: [0.26, 1.56, 0], size: [0.68, 0.68, 0.5], color: '#ec4899', glossy: true, emissive: '#be185d' },
+        { shape: 'cone', pos: [0, 1.18, 0], size: [0.78, 0.66, 0.5], rot: [3.14, 0, 0], color: '#ec4899', glossy: true },
+      ],
+    },
+  };
 
   const imgCache = new Map();
   const imgFetching = new Set();
@@ -200,6 +257,10 @@
     itemMeshes: new Map(),
     floorPlane: null,
     raycaster: null,
+    hemiLight: null,
+    keyLight: null,
+    rimLight: null,
+    isActive: false,
   };
 
   const $ = id => document.getElementById(id);
@@ -228,7 +289,7 @@
   function addLog(text) { st.logs.unshift({ id: uid('lg_'), text, ts: Date.now() }); st.logs = st.logs.slice(0, 20); }
   function syncHome() { const r = getRoom(); if (r) r.updatedAt = Date.now(); save(); bridge()?.publish('home_3d_sync', { snapshot: st }); }
 
-  // ==================== ↩️ 多步撤回栈（最多保留 25 步，覆盖换房型/拍照建房/加删改拖/调色/建删房） ====================
+  // ==================== ↩️ 多步撤回 & ↪️ 重做栈（最多保留 25 步，覆盖全量操作） ====================
   function cloneRoomsSnapshot() {
     return JSON.parse(JSON.stringify(st.rooms));
   }
@@ -239,15 +300,24 @@
       rooms: preRooms || cloneRoomsSnapshot(),
     });
     if (undoStack.length > MAX_UNDO_STEPS) undoStack.shift();
+    redoStack.length = 0; // 新操作发生后清空重做栈
     updateUndoButton();
   }
   function updateUndoButton() {
     const btn = $('btnUndo3D');
-    if (!btn) return;
-    const n = undoStack.length;
-    btn.disabled = n === 0;
-    btn.title = n ? `撤回「${undoStack[n - 1].label}」(可撤回 ${n} 步)` : '暂无可撤回操作';
-    btn.textContent = n ? `↩️ 撤回(${n})` : '↩️ 撤回';
+    if (btn) {
+      const n = undoStack.length;
+      btn.disabled = n === 0;
+      btn.title = n ? `撤回「${undoStack[n - 1].label}」(可撤回 ${n} 步)` : '暂无可撤回操作';
+      btn.textContent = n ? `↩️ 撤回(${n})` : '↩️ 撤回';
+    }
+    const rbtn = $('btnRedo3D');
+    if (rbtn) {
+      const rn = redoStack.length;
+      rbtn.disabled = rn === 0;
+      rbtn.title = rn ? `重做「${redoStack[rn - 1].label}」(可重做 ${rn} 步)` : '暂无可重做操作';
+      rbtn.textContent = rn ? `↪️(${rn})` : '↪️';
+    }
   }
   function undoLastAction() {
     if (!undoStack.length) {
@@ -255,6 +325,8 @@
       return false;
     }
     const snap = undoStack.pop();
+    redoStack.push({ label: snap.label, activeRoomId: st.activeRoomId, rooms: cloneRoomsSnapshot() });
+    if (redoStack.length > MAX_UNDO_STEPS) redoStack.shift();
     const now = Date.now();
     st.rooms = snap.rooms;
     st.rooms.forEach(r => { r.updatedAt = now; });
@@ -269,6 +341,72 @@
     updateUndoButton();
     bridge()?.toast(`↩️ 已撤回「${snap.label}」并同步给 TA`);
     return true;
+  }
+  function redoLastAction() {
+    if (!redoStack.length) {
+      bridge()?.toast('没有可重做的步骤啦~');
+      return false;
+    }
+    const snap = redoStack.pop();
+    undoStack.push({ label: snap.label, activeRoomId: st.activeRoomId, rooms: cloneRoomsSnapshot() });
+    if (undoStack.length > MAX_UNDO_STEPS) undoStack.shift();
+    const now = Date.now();
+    st.rooms = snap.rooms;
+    st.rooms.forEach(r => { r.updatedAt = now; });
+    st.activeRoomId = st.rooms.some(r => r.id === snap.activeRoomId) ? snap.activeRoomId : st.rooms[0].id;
+    const curRoom = getRoom();
+    if (selectedId && !curRoom.items.some(x => x.id === selectedId)) selectedId = null;
+    addLog(`↪️ 重做了「${snap.label}」`);
+    syncHome();
+    rebuildScene(true);
+    applyViewPreset(insideView);
+    renderHome();
+    updateUndoButton();
+    bridge()?.toast(`↪️ 已恢复「${snap.label}」并同步给 TA`);
+    return true;
+  }
+
+  function applyLightingMood(moodKey = 'day') {
+    const m = LIGHT_MOODS[moodKey] || LIGHT_MOODS.day;
+    if (gfx.hemiLight) {
+      gfx.hemiLight.color.setHex(m.hemiTop);
+      gfx.hemiLight.groundColor.setHex(m.hemiBot);
+      gfx.hemiLight.intensity = m.hemiInt;
+    }
+    if (gfx.keyLight) {
+      gfx.keyLight.color.setHex(m.keyCol);
+      gfx.keyLight.intensity = m.keyInt;
+    }
+    if (gfx.rimLight) {
+      gfx.rimLight.color.setHex(m.rimCol);
+      gfx.rimLight.intensity = m.rimInt;
+    }
+    if (gfx.renderer) gfx.renderer.toneMappingExposure = m.exp;
+    const wrap = document.querySelector('.stage-3d-wrap');
+    if (wrap) wrap.style.background = m.stageBg;
+    if ($('lightMoodChips')) {
+      $('lightMoodChips').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.mood === moodKey));
+    }
+  }
+
+  function addQuickFurniture(key) {
+    const spec = QUICK_FURN_PRESETS[key];
+    if (!spec) return;
+    const room = getRoom(), who = bridge() ? bridge().getMyName() : '企鹅';
+    const isIndoor = room.bg?.archType === 'photo_blueprint' && room.bg?.blueprint?.sceneKind === 'indoor_room';
+    pushUndo(`添置「${spec.name}」`);
+    const item = {
+      id: uid('qf_'), kind: 'ai3d', name: spec.name, parts: JSON.parse(JSON.stringify(spec.parts)),
+      x: +(Math.random() * 4 - 2).toFixed(2),
+      y: 0,
+      z: +(isIndoor ? (1.2 + Math.random() * 1.6) : (3.6 + Math.random() * 2.2)).toFixed(2),
+      scale: 0.92, rotY: 0,
+    };
+    room.items.push(item);
+    addLog(`🛋️ ${who} 添置了【${spec.name}】`);
+    syncHome(); rebuildScene(true); renderHome();
+    bridge()?.hearts(8, ['🛋️', '✨', '💕']);
+    bridge()?.toast(`✨ 已添置【${spec.name}】，点「✋ 移动」可随意摆位~`);
   }
 
   // ==================== IndexedDB（照片摆件缓存） ====================
@@ -1670,7 +1808,7 @@
       gfx.target = { x: 0, y: 2.1, z: 0.4 }; gfx.radius = 25.4; gfx.theta = 0.48; gfx.phi = 1.01;
     }
     updateCameraPosition();
-    if ($('btnToggleInside')) $('btnToggleInside').textContent = insideView ? '🏰 全景' : '🚶 走进屋内';
+    if ($('btnToggleInside')) $('btnToggleInside').textContent = insideView ? '🏰 全景' : '🚶 进屋';
   }
 
   function initThreeEngine() {
@@ -1692,7 +1830,8 @@
     const camera = new THREE.PerspectiveCamera(42, w / h, 0.2, 140);
 
     // 摄影棚三点柔光：暖象牙半球漫反射 + 柔和主日光 + 冷蓝背轮廓补光
-    scene.add(new THREE.HemisphereLight(0xfffbf2, 0xd9c2a6, 0.92));
+    const hemiLight = new THREE.HemisphereLight(0xfffbf2, 0xd9c2a6, 0.92);
+    scene.add(hemiLight);
     const keyLight = new THREE.DirectionalLight(0xfff4e0, 1.15);
     keyLight.position.set(15, 26, 16);
     keyLight.castShadow = true;
@@ -1713,6 +1852,7 @@
 
     gfx.renderer = renderer; gfx.scene = scene; gfx.camera = camera;
     gfx.roomGroup = roomGroup; gfx.itemGroup = itemGroup;
+    gfx.hemiLight = hemiLight; gfx.keyLight = keyLight; gfx.rimLight = rimLight;
     gfx.clock = new THREE.Clock(); gfx.raycaster = new THREE.Raycaster();
     gfx.floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     gfx.ready = true;
@@ -1720,13 +1860,17 @@
     ensureSelectionRing();
     updateCameraPosition();
     rebuildScene(true);
+    applyLightingMood(getRoom()?.bg?.lightMood || 'day');
     bind3DGestures(renderer.domElement);
 
     if (window.ResizeObserver) new ResizeObserver(() => resize3D()).observe(host);
     window.addEventListener('resize', resize3D);
 
+    // P2-7 省电优化：切离小家 Tab 或后台隐藏时零 GPU 空转渲染，省电不发烫！
     const animate = () => {
       gfx.animId = requestAnimationFrame(animate);
+      const viewHomeActive = $('viewHome')?.classList.contains('active');
+      if (document.hidden || !viewHomeActive) return;
       const t = gfx.clock.getElapsedTime();
       if (gfx.penguinMesh) gfx.penguinMesh.position.y = (getRoom().items.find(x => x.id === 'duo_penguin')?.y || 0) + Math.sin(t * 2.1) * 0.035;
       if (gfx.sheepMesh) {
@@ -2007,15 +2151,17 @@
     host.querySelectorAll('[data-rid]').forEach(btn => btn.addEventListener('click', () => {
       st.activeRoomId = btn.dataset.rid; selectedId = null; save(); rebuildScene(true); renderHome();
     }));
-    $('btnAddNewRoom')?.addEventListener('click', () => {
-      const name = prompt('给新 3D 别墅起个名字（如：海景玻璃房、森林木屋）：', '海景玻璃房');
+    $('btnAddNewRoom')?.addEventListener('click', async () => {
+      const name = bridge()?.prompt
+        ? await bridge().prompt('给新 3D 别墅起个名字（如：海景玻璃房、森林木屋）：', '海景玻璃房', { title: '🏰 新建 3D 小屋', placeholder: '输入新房间名字...', okText: '立即建造', maxLength: 16 })
+        : null;
       if (!name || !name.trim()) return;
       const archGuess = name.includes('海') ? 'bay_sea' : (name.includes('木') || name.includes('阁') ? 'attic_cabin' : 'courtyard_villa');
       const nr = makeDefaultRoom(name.trim().slice(0, 14), uid('rm3d_'), archGuess);
       pushUndo(`新建3D房「${nr.name}」`);
       st.rooms.push(nr); st.activeRoomId = nr.id; selectedId = null;
       addLog(`🚪 建造了新 3D 别墅【${nr.name}】`);
-      syncHome(); rebuildScene(true); renderHome();
+      syncHome(); rebuildScene(true); applyViewPreset(false); renderHome();
     });
   }
 
@@ -2027,7 +2173,9 @@
 
   function renderHome() {
     if (!$('homeFreeStage')) return;
-    if (!gfx.ready && window.THREE) initThreeEngine();
+    // P2-7 懒加载 3D 别墅 WebGL 引擎：只有实际打开「🏠 小家」Tab 时才初始化，避免首页启动卡顿和额外显存占用
+    const isHomeVisible = $('viewHome')?.classList.contains('active');
+    if (isHomeVisible && !gfx.ready && window.THREE) initThreeEngine();
     const room = getRoom();
     if ($('homeTitleText')) $('homeTitleText').textContent = room.name || '庭院双层梦想别墅';
     if ($('homeItemCount')) $('homeItemCount').textContent = ARCH_NAMES[room.bg?.archType] || '3D别墅';
@@ -2035,13 +2183,14 @@
       $('btnToggle3DEdit').textContent = editMode ? '✓ 完成' : '✋ 移动';
       $('btnToggle3DEdit').classList.toggle('active-edit', editMode);
     }
-    if ($('btnToggleInside')) $('btnToggleInside').textContent = insideView ? '🏰 全景' : '🚶 走进屋内';
+    if ($('btnToggleInside')) $('btnToggleInside').textContent = insideView ? '🏰 全景' : '🚶 进屋';
     if ($('inpWallColor')) $('inpWallColor').value = room.bg?.wallColor || '#fbf6ef';
     if ($('inpFloorColor')) $('inpFloorColor').value = room.bg?.floorColor || '#e2c7a4';
     if ($('btnDelRoom')) $('btnDelRoom').style.display = st.rooms.length > 1 ? 'inline-flex' : 'none';
 
+    applyLightingMood(room.bg?.lightMood || 'day');
     renderRoomTabs(); renderArchChips(); renderEditDock(); renderAiQuotaBadge(); updateUndoButton();
-    setTimeout(resize3D, 40);
+    if (gfx.ready) setTimeout(resize3D, 40);
 
     const logHost = $('homeLogList');
     if (logHost) logHost.innerHTML = st.logs.slice(0, 6).map(l => `<div class="poke-item"><span>${esc(l.text)}</span><time>${new Date(l.ts).toTimeString().slice(0, 5)}</time></div>`).join('');
@@ -2076,7 +2225,23 @@
     $('btnToggle3DEdit')?.addEventListener('click', () => { editMode = !editMode; if (!editMode) selectedId = null; renderHome(); });
     $('btnToggleInside')?.addEventListener('click', () => applyViewPreset(!insideView));
     $('btnUndo3D')?.addEventListener('click', undoLastAction);
+    $('btnRedo3D')?.addEventListener('click', redoLastAction);
     $('btnReset3DView')?.addEventListener('click', () => applyViewPreset(false));
+
+    $('lightMoodChips')?.querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => {
+      const mood = btn.dataset.mood || 'day';
+      const room = getRoom();
+      if ((room.bg.lightMood || 'day') === mood) return;
+      pushUndo(`切换灯光「${LIGHT_MOODS[mood]?.label || mood}」`);
+      room.bg.lightMood = mood;
+      applyLightingMood(mood);
+      syncHome();
+      bridge()?.toast(`💡 已切换为【${LIGHT_MOODS[mood]?.label || mood}】`);
+    }));
+
+    $('quickFurnRow')?.querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => {
+      addQuickFurniture(btn.dataset.furn);
+    }));
 
     $('archStyleChips')?.querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => {
       const room = getRoom();
@@ -2121,9 +2286,11 @@
       renderEditDock(); setTimeout(resize3D, 80);
     });
 
-    $('btnRenameHome')?.addEventListener('click', () => {
+    $('btnRenameHome')?.addEventListener('click', async () => {
       const room = getRoom();
-      const next = prompt('给这个 3D 别墅起个名字：', room.name);
+      const next = bridge()?.prompt
+        ? await bridge().prompt('给这个 3D 别墅起个新名字：', room.name, { title: '✏️ 重命名小屋', okText: '保存名称', maxLength: 16 })
+        : null;
       if (next && next.trim() && next.trim() !== room.name) {
         pushUndo('重命名小屋');
         room.name = next.trim().slice(0, 16);
@@ -2206,10 +2373,13 @@
       syncHome(); rebuildScene(true); renderHome();
       bridge()?.toast('🐧🐑 企鹅和小羊已经回到前院/客厅啦！');
     });
-    $('btnDelRoom')?.addEventListener('click', () => {
+    $('btnDelRoom')?.addEventListener('click', async () => {
       if (st.rooms.length <= 1) return;
       const room = getRoom();
-      if (!confirm(`确定删除 3D 房子「${room.name}」吗？`)) return;
+      const ok = bridge()?.confirm
+        ? await bridge().confirm(`确定要删除 3D 房子「${room.name}」吗？\n（删除后可随时点「↩️ 撤回」恢复）`, { title: '🗑️ 删除房间', okText: '确认删除', danger: true })
+        : false;
+      if (!ok) return;
       pushUndo(`删除房间「${room.name}」`);
       st.rooms = st.rooms.filter(r => r.id !== room.id); st.activeRoomId = st.rooms[0].id;
       selectedId = null; syncHome(); rebuildScene(true); renderHome();
@@ -2220,7 +2390,17 @@
     init: initHome,
     render: renderHome,
     undo: undoLastAction,
+    redo: redoLastAction,
     getUndoCount: () => undoStack.length,
+    getRedoCount: () => redoStack.length,
+    setLightMood: mood => {
+      const room = getRoom();
+      pushUndo(`切换灯光「${LIGHT_MOODS[mood]?.label || mood}」`);
+      room.bg.lightMood = mood;
+      applyLightingMood(mood);
+      syncHome();
+    },
+    addQuickFurniture,
     refreshGrowth: () => rebuildScene(true),
     createAiItem,
     createAiScene: prompt => {

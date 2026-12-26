@@ -264,6 +264,56 @@
     toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
   }
 
+  // ==================== 🪟 P1-1 App 内统一毛玻璃弹窗（彻底取代原生 prompt/confirm/alert） ====================
+  let modalResolver = null;
+  function openAppModal({ title = '提示', msg = '', mode = 'alert', defaultValue = '', placeholder = '', okText = '确定', cancelText = '取消', danger = false, maxLength = 80, readOnly = false } = {}) {
+    return new Promise(resolve => {
+      const bd = $('appModalBackdrop');
+      if (!bd) { resolve(mode === 'prompt' ? null : false); return; }
+      if (modalResolver) { const prev = modalResolver; modalResolver = null; prev(mode === 'prompt' ? null : false); }
+      $('appModalTitle').textContent = title;
+      $('appModalMsg').textContent = msg;
+      $('appModalMsg').style.display = msg ? 'block' : 'none';
+      const inpWrap = $('appModalInputWrap'), inp = $('appModalInput');
+      const isPrompt = mode === 'prompt';
+      inpWrap.style.display = isPrompt ? 'block' : 'none';
+      if (isPrompt) {
+        inp.value = defaultValue || '';
+        inp.placeholder = placeholder || '';
+        inp.maxLength = maxLength || 200;
+        inp.readOnly = !!readOnly;
+      }
+      const btnOk = $('btnAppModalOk'), btnCancel = $('btnAppModalCancel');
+      btnOk.textContent = okText;
+      btnOk.classList.toggle('danger-confirm', !!danger);
+      btnCancel.textContent = cancelText;
+      btnCancel.style.display = mode === 'alert' ? 'none' : 'inline-block';
+
+      const finish = val => {
+        bd.classList.remove('open');
+        modalResolver = null;
+        resolve(val);
+      };
+      modalResolver = finish;
+      btnOk.onclick = () => {
+        if (isPrompt) finish(inp.value);
+        else finish(true);
+      };
+      btnCancel.onclick = () => finish(isPrompt ? null : false);
+      $('btnAppModalClose').onclick = () => finish(isPrompt ? null : false);
+      bd.onclick = e => { if (e.target === bd) finish(isPrompt ? null : false); };
+      inp.onkeydown = e => {
+        if (e.key === 'Enter') { e.preventDefault(); btnOk.click(); }
+        if (e.key === 'Escape') { e.preventDefault(); btnCancel.click(); }
+      };
+      bd.classList.add('open');
+      if (isPrompt) setTimeout(() => { inp.focus(); inp.select(); }, 60);
+    });
+  }
+  const appConfirm = (msg, opts = {}) => openAppModal({ title: opts.title || '请确认', msg, mode: 'confirm', okText: opts.okText || '确定', cancelText: opts.cancelText || '取消', danger: !!opts.danger });
+  const appPrompt = (msg, defaultValue = '', opts = {}) => openAppModal({ title: opts.title || '请输入', msg, mode: 'prompt', defaultValue, placeholder: opts.placeholder || '', okText: opts.okText || '确定', cancelText: opts.cancelText || '取消', maxLength: opts.maxLength || 200, readOnly: !!opts.readOnly });
+  const appAlert = (msg, opts = {}) => openAppModal({ title: opts.title || '温馨提示', msg, mode: 'alert', okText: opts.okText || '我知道了' });
+
   function spawnHearts(count = 8, emojis = ['💕', '🐧', '🐑', '✨', '💗']) {
     const layer = $('heartsLayer');
     if (!layer) return;
@@ -1026,13 +1076,14 @@
           saveJson(LS.COUPLE, state.couple);
           saveJson(LS.FEED, state.feed);
           renderCoupleView();
-          alert(`🚫 ${reason || '房主已踢出并重置小屋暗号'}。\n\n本机旧房间连接已自动断开，请向对方索取最新邀请链接重新进入。`);
+          appAlert(`${reason || '房主已踢出并重置小屋暗号'}。\n\n本机旧房间连接已自动断开，请向对方索取最新邀请链接重新进入。`, { title: '🚫 房间已重置' });
         },
         onStatus: s => {
           state.sync.status = s.online ? 'online' : 'connecting';
           state.sync.realtime = !!s.realtime;
           state.sync.partnerSeenTs = s.partnerSeenTs || 0;
           renderCoupleView();
+          renderSyncTelemetry();
         },
       });
       // 连入房间后自动把之前本机已选好的本地照片和歌曲也补同步到云端
@@ -1252,11 +1303,12 @@
       startCoupleSync();
       const url = `${location.origin}${location.pathname}?room=${encodeURIComponent(code)}&role=${ptR}&my=${encodeURIComponent(ptN)}&partner=${encodeURIComponent(myN)}&love=${encodeURIComponent(state.couple.loveDate)}&meet=${encodeURIComponent(state.couple.meetDate || state.couple.loveDate)}&invited=1`;
       try { await navigator.clipboard.writeText(url); showToast('🔗 邀请链接已复制！微信发给 TA，点开即自动变身另一半并互通 💕'); }
-      catch { prompt('复制下方链接发给 TA：', url); }
+      catch { await appPrompt('长按复制下方专属邀请链接发给 TA：', url, { title: '🔗 复制邀请链接', okText: '关闭', maxLength: 600, readOnly: true }); }
     });
 
     $('btnKickAndReinvite')?.addEventListener('click', async () => {
-      if (!confirm('确定要踢出当前旧房间里的所有其他设备，并更换新暗号重新邀请 TA 吗？\n\n• 陌生/旧设备将被立即断开并清空旧聊天\n• 你自己手机上的照片、小屋、记忆都会完整保留并迁入新房间')) return;
+      const ok = await appConfirm('确定要踢出当前旧房间里的所有其他设备，并更换新暗号重新邀请 TA 吗？\n\n• 陌生/旧设备将被立即断开并清空旧聊天\n• 你自己手机上的照片、小屋、记忆都会完整保留并迁入新房间', { title: '🚫 踢出并换锁重邀', okText: '确认换锁', danger: true });
+      if (!ok) return;
       if (window.BunnySync && state.couple.roomCode) {
         showToast('🚫 正在踢出旧房间并销毁旧通道...');
         await window.BunnySync.kickOldRoom();
@@ -1282,8 +1334,19 @@
         await navigator.clipboard.writeText(url);
         showToast(`✅ 已踢出旧房间并换锁「${newCode}」，新邀请链接已复制，快发给 TA！`);
       } catch {
-        prompt(`已换锁为 ${newCode}，复制新邀请链接发给 TA：`, url);
+        await appPrompt(`已换锁为 ${newCode}，长按复制下方新邀请链接发给 TA：`, url, { title: '🔗 新房间邀请链接', okText: '关闭', maxLength: 600, readOnly: true });
       }
+    });
+
+    $('btnManualSyncNow')?.addEventListener('click', async () => {
+      if (!state.couple.roomCode) { showToast('请先填写并保存情侣暗号再同步哦~'); return; }
+      showToast('🔄 正在执行双端强同步...');
+      try {
+        await window.BunnySync?.flushNow?.();
+        await window.BunnySync?.pullNow?.();
+        renderSyncTelemetry();
+        showToast('✅ 已完成双向云端同步');
+      } catch { showToast('⚠️ 网络波动，已加入自动重发队列'); }
     });
 
     // #6 每日限 10 次爱心贴贴，累计升级让 3D 企鹅和小羊一步步长大！
@@ -1318,6 +1381,17 @@
       showToast('🧹 已清空动态记录');
     });
     $('pokeGrid').querySelectorAll('.poke-btn').forEach(b => b.addEventListener('click', () => { spawnHearts(8); publishCoupleEvent('poke', { text: b.dataset.poke }); showToast(`💌 已发给 ${state.couple.partnerName}`); }));
+    const sendCustomPoke = () => {
+      const inp = $('inpCustomPoke');
+      const txt = (inp?.value || '').trim();
+      if (!txt) { showToast('写一句想拍拍 TA 的话吧~'); return; }
+      inp.value = '';
+      spawnHearts(9, ['💌', '🐧', '🐑', '💕']);
+      publishCoupleEvent('poke', { text: txt });
+      showToast(`💌 已拍拍 ${state.couple.partnerName}：${txt.slice(0, 14)}`);
+    };
+    $('btnSendCustomPoke')?.addEventListener('click', sendCustomPoke);
+    $('inpCustomPoke')?.addEventListener('keydown', e => { if (e.key === 'Enter') sendCustomPoke(); });
     const sendNote = () => { const t = $('noteInput').value.trim(); if (!t) return; $('noteInput').value = ''; publishCoupleEvent('note', { text: t }); spawnHearts(6, ['📝','💕']); showToast('📝 便利贴已同步给 TA'); };
     $('btnSendNote').addEventListener('click', sendNote);
     $('noteInput').addEventListener('keydown', e => { if (e.key === 'Enter') sendNote(); });
@@ -1363,6 +1437,22 @@
     if (sub === 'panelWonders' && state.wonders?.tide?.available) setTimeout(() => drawTideCanvas(state.wonders.tide), 40);
   }
 
+  function renderSyncTelemetry() {
+    const info = window.BunnySync?.getDiagnostics ? window.BunnySync.getDiagnostics() : null;
+    if (!$('stMqttState')) return;
+    if (!state.couple.roomCode) {
+      $('stMqttState').textContent = '未配对';
+      $('stCloudState').textContent = '本地模式';
+      $('stLastSync').textContent = '尚未同步';
+      $('stQueueLen').textContent = '0 条';
+      return;
+    }
+    $('stMqttState').textContent = info?.mqttOnline ? `✅ 在线 (${info.brokerLabel || 'EMQX'})` : '⏳ 自动重连中';
+    $('stCloudState').textContent = info?.kvOnline ? '✅ 云槽位正常' : (info?.lastError ? '⚠️ 网络重试中' : '⏳ 连接中');
+    $('stLastSync').textContent = info?.lastSyncTs ? fmtTimeShort(info.lastSyncTs) : '等待首次同步';
+    $('stQueueLen').textContent = `${info?.pendingCount || 0} 条`;
+  }
+
   function openCoupleSetup() {
     const c = state.couple;
     $('inpRoomCode').value = c.roomCode || '';
@@ -1371,6 +1461,7 @@
     $('inpLoveDate').value = c.loveDate || defaultLoveDate;
     if ($('inpMeetDate')) $('inpMeetDate').value = c.meetDate || c.loveDate || defaultLoveDate;
     $('roleSwitch').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.role === c.role));
+    renderSyncTelemetry();
     $('coupleSetupDrawer').classList.add('open');
   }
 
@@ -1379,9 +1470,14 @@
     publish: (type, payload) => publishCoupleEvent(type, payload),
     toast: msg => showToast(msg),
     hearts: (n, emojis) => spawnHearts(n, emojis),
+    confirm: (msg, opts) => appConfirm(msg, opts),
+    prompt: (msg, def, opts) => appPrompt(msg, def, opts),
+    alert: (msg, opts) => appAlert(msg, opts),
+    getActiveTab: () => state.activeTab,
     getRole: () => state.couple.role,
     getGrowthInfo: () => getGrowthStatus(),
     getMyName: () => state.couple.myName || (state.couple.role === 'B' ? '小羊' : '企鹅'),
+    getPartnerName: () => state.couple.partnerName || (state.couple.role === 'B' ? '企鹅' : '小羊'),
     rerenderCouple: () => renderCoupleView(),
     switchTab: id => switchTab(id),
     onConsentChanged: () => { renderPresenceBar(); if (window.BunnyPlus) window.BunnyPlus.renderConsentUI(); },
@@ -1433,7 +1529,7 @@
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (!swReloading) { swReloading = true; location.reload(); }
       });
-      navigator.serviceWorker.register('sw.js?v=18').then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register('sw.js?v=19').then(reg => reg.update()).catch(() => {});
     }
     await Promise.all([refreshData(), fetchPartnerWeather()]);
     startCoupleSync();

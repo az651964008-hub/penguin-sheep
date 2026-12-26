@@ -12,8 +12,8 @@
   <title>企鹅与小羊 · 双城情侣小屋</title>
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="icon-512.png" />
-  <link rel="manifest" href="manifest.json?v=18" />
-  <link rel="stylesheet" href="style.css?v=18" />
+  <link rel="manifest" href="manifest.json?v=19" />
+  <link rel="stylesheet" href="style.css?v=19" />
 </head>
 <body class="theme-clear-day">
   <div class="bg-canvas" id="bgCanvas">
@@ -181,6 +181,18 @@
           <div class="couple-care-tip" id="coupleCareTip">💌 正在对比两地天气，生成今日关心提示~</div>
         </div>
 
+        <!-- 🌙 今晚双人晚安打卡（两人各自点一次，拼成完整满月与心动仪式） -->
+        <div class="duo-card goodnight-card" id="goodnightCard">
+          <div class="gn-left">
+            <div class="gn-moon" id="gnMoonBadge">🌘</div>
+            <div class="gn-info">
+              <div class="gn-title" id="gnTitle">今晚晚安打卡 · 一起拼月亮</div>
+              <div class="gn-sub" id="gnSub">企鹅与小羊今晚都点一下，点亮双城满月 ✨</div>
+            </div>
+          </div>
+          <button type="button" class="gn-btn" id="btnGoodnightCheckin">🌙 晚安打卡</button>
+        </div>
+
         <!-- 💌 一键拍一拍 -->
         <div class="duo-card">
           <div class="card-head">
@@ -194,6 +206,10 @@
             <button type="button" class="poke-btn" data-poke="今天有绝美晚霞，快抬头看窗外 🌇">🌇 快看晚霞</button>
             <button type="button" class="poke-btn" data-poke="忙完歇一会儿吧，喝口温水 🍵">🍵 休息喝水</button>
             <button type="button" class="poke-btn" data-poke="晚安呀，盖好被子早点睡 🌙">🌙 早点睡觉</button>
+          </div>
+          <div class="note-compose custom-poke-row">
+            <input type="text" id="inpCustomPoke" maxlength="40" placeholder="自定义拍一拍（如：下班啦快去吃好吃的~）" />
+            <button type="button" id="btnSendCustomPoke">拍一下</button>
           </div>
           <div class="poke-feed" id="pokeFeed"></div>
         </div>
@@ -209,7 +225,7 @@
         </div>
 
         <footer class="app-footer">
-          🐧 企鹅与小羊 🐑 · 双城情侣小屋 V18<br/>
+          🐧 企鹅与小羊 🐑 · 双城情侣小屋 V19<br/>
           <button type="button" class="footer-secret-link" id="btnFooterSecretPeriod">· 小羊私密手账 ·</button>
           <button type="button" class="footer-secret-link" id="btnForceUpdate">· 🔄 检查更新 ·</button>
         </footer>
@@ -233,9 +249,10 @@
           <div class="free-stage-wrap stage-3d-wrap">
             <div class="free-stage stage-3d" id="homeFreeStage"></div>
             <div class="stage-3d-hud">
-              <button type="button" id="btnToggleInside">🚶 走进屋内</button>
+              <button type="button" id="btnToggleInside">🚶 进屋</button>
               <button type="button" id="btnToggle3DEdit">✋ 移动</button>
               <button type="button" id="btnUndo3D" class="hud-undo-btn" title="暂无可撤回操作" disabled>↩️ 撤回</button>
+              <button type="button" id="btnRedo3D" class="hud-redo-btn" title="暂无可重做操作" disabled>↪️</button>
               <button type="button" id="btnReset3DView" title="回正视角">🎯</button>
             </div>
             <!-- 极简半透明编辑浮条（支持一键上二楼露台/放回一楼） -->
@@ -324,11 +341,25 @@
             </div>
           </div>
 
-          <!-- 工具4：🌈 3D 空间调色 & 恢复默认别墅 -->
+          <!-- 工具4：🌈 3D 空间调色 & 灯光氛围 & 一键微调家具 -->
           <div class="home-tool-pane" id="pane_scene">
             <div class="free-color-row">
               <label>🎨 墙面色 <input type="color" id="inpWallColor" value="#fff6ef" /></label>
               <label>🪵 地板色 <input type="color" id="inpFloorColor" value="#dfc0a0" /></label>
+            </div>
+            <div class="scene-sub-label">💡 灯光氛围（白天 / 傍晚暖灯 / 深夜氛围灯）</div>
+            <div class="light-mood-row" id="lightMoodChips">
+              <button type="button" class="active" data-mood="day">☀️ 白天柔光</button>
+              <button type="button" data-mood="sunset">🌇 傍晚暖灯</button>
+              <button type="button" data-mood="night">🌙 深夜氛围</button>
+            </div>
+            <div class="scene-sub-label">🛋️ 一键添置/微调 3D 大件家具（可撤回）</div>
+            <div class="quick-furn-row" id="quickFurnRow">
+              <button type="button" data-furn="sofa">🛋️ 奶油沙发</button>
+              <button type="button" data-furn="lamp">💡 暖光落地灯</button>
+              <button type="button" data-furn="plant">🪴 龟背竹盆栽</button>
+              <button type="button" data-furn="table">☕ 圆茶几</button>
+              <button type="button" data-furn="heart">🎈 爱心气球</button>
             </div>
             <div class="free-scene-btns" style="margin-top:10px">
               <button type="button" class="secondary-pill-btn" id="btnResetRoomBg" style="flex:1;padding:9px;font-size:12px">🏰 恢复默认别墅</button>
@@ -420,13 +451,18 @@
             </div>
           </div>
 
-          <div class="photo-filter-bar" id="photoFilterBar">
-            <button type="button" class="active" data-tag="全部">全部</button>
-            <button type="button" data-tag="日常">日常</button>
-            <button type="button" data-tag="晚霞">晚霞</button>
-            <button type="button" data-tag="海边">海边</button>
-            <button type="button" data-tag="美食">美食</button>
-            <button type="button" data-tag="旅行">旅行</button>
+          <div class="photo-filter-head">
+            <div class="photo-filter-bar" id="photoFilterBar">
+              <button type="button" class="active" data-tag="全部">全部</button>
+              <button type="button" data-tag="日常">日常</button>
+              <button type="button" data-tag="晚霞">晚霞</button>
+              <button type="button" data-tag="海边">海边</button>
+              <button type="button" data-tag="美食">美食</button>
+              <button type="button" data-tag="旅行">旅行</button>
+            </div>
+            <select id="selPhotoMonth" class="sel-photo-month" title="按年月筛选">
+              <option value="all">📅 全部月份</option>
+            </select>
           </div>
 
           <div class="postcard-gallery" id="photoGallery"></div>
@@ -945,6 +981,13 @@
         <div class="form-group"><label>🌱 认识的日子</label><input type="date" id="inpMeetDate" /></div>
         <div class="form-group"><label>💕 在一起的日子</label><input type="date" id="inpLoveDate" /></div>
       </div>
+      <div class="sync-telemetry-box" id="syncTelemetryBox">
+        <div class="st-row"><span>📡 实时链路</span><strong id="stMqttState">未配对</strong></div>
+        <div class="st-row"><span>☁️ 云端备份</span><strong id="stCloudState">--</strong></div>
+        <div class="st-row"><span>🕒 上次同步</span><strong id="stLastSync">尚未同步</strong></div>
+        <div class="st-row"><span>📦 待发队列</span><strong id="stQueueLen">0 条</strong></div>
+        <button type="button" class="text-btn" id="btnManualSyncNow" style="margin-top:6px;width:100%">🔄 立即双向同步</button>
+      </div>
       <div class="setup-actions">
         <button type="button" class="primary-pill-btn" id="btnSaveCoupleSetup">💕 保存并立即联网同步</button>
         <button type="button" class="secondary-pill-btn" id="btnCopyInvite">🔗 复制专属邀请链接发给 TA</button>
@@ -996,19 +1039,38 @@
     <div class="lb-controls">
       <button type="button" class="lb-btn" id="btnLbPrev">‹ 上一张</button>
       <button type="button" class="lb-btn lb-play" id="btnLbAutoPlay">▶ 自动翻页相框</button>
+      <button type="button" class="lb-btn lb-card" id="btnLbSavePostcard">💌 存明信片</button>
       <button type="button" class="lb-btn" id="btnLbNext">下一张 ›</button>
+    </div>
+  </div>
+
+  <!-- 🪟 App 内统一毛玻璃交互弹窗（彻底替换浏览器原生 prompt/confirm/alert，完美兼容微信与 iOS） -->
+  <div class="drawer-backdrop" id="appModalBackdrop">
+    <div class="drawer-panel app-modal-panel">
+      <div class="drawer-head">
+        <h3 id="appModalTitle">提示</h3>
+        <button type="button" class="icon-btn" id="btnAppModalClose" aria-label="关闭">✕</button>
+      </div>
+      <div class="app-modal-msg" id="appModalMsg"></div>
+      <div class="form-group" id="appModalInputWrap" style="display:none;margin-top:10px">
+        <input type="text" id="appModalInput" autocomplete="off" />
+      </div>
+      <div class="app-modal-actions">
+        <button type="button" class="secondary-pill-btn" id="btnAppModalCancel" style="flex:1">取消</button>
+        <button type="button" class="primary-pill-btn" id="btnAppModalOk" style="flex:1.2">确定</button>
+      </div>
     </div>
   </div>
 
   <div class="toast" id="toast"></div>
 
-  <script src="three.min.js?v=18"></script>
-  <script src="duo_3d_mascots.js?v=18"></script>
-  <script src="sync_engine.js?v=18"></script>
-  <script src="audio_studio.js?v=18"></script>
-  <script src="couple_plus.js?v=18"></script>
-  <script src="ai_companion.js?v=18"></script>
-  <script src="home_builder.js?v=18"></script>
-  <script src="app.js?v=18"></script>
+  <script src="three.min.js?v=19"></script>
+  <script src="duo_3d_mascots.js?v=19"></script>
+  <script src="sync_engine.js?v=19"></script>
+  <script src="audio_studio.js?v=19"></script>
+  <script src="couple_plus.js?v=19"></script>
+  <script src="ai_companion.js?v=19"></script>
+  <script src="home_builder.js?v=19"></script>
+  <script src="app.js?v=19"></script>
 </body>
 </html>
