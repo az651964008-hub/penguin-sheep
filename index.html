@@ -11,14 +11,20 @@
   <title>企鹅与小羊 · 双城情侣小屋</title>
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="icon-512.png" />
-  <link rel="manifest" href="manifest.json?v=12" />
-  <link rel="stylesheet" href="style.css?v=12" />
+  <link rel="manifest" href="manifest.json?v=13" />
+  <link rel="stylesheet" href="style.css?v=13" />
 </head>
 <body class="theme-clear-day">
   <div class="bg-canvas" id="bgCanvas">
+    <div class="bg-aurora a1"></div>
+    <div class="bg-aurora a2"></div>
     <div class="bg-cloud c1"></div>
     <div class="bg-cloud c2"></div>
     <div class="bg-cloud c3"></div>
+    <span class="bg-petal p1">🌸</span>
+    <span class="bg-petal p2">✨</span>
+    <span class="bg-petal p3">🌸</span>
+    <span class="bg-petal p4">🫧</span>
   </div>
   <div class="hearts-layer" id="heartsLayer"></div>
 
@@ -78,7 +84,7 @@
             </div>
 
             <div class="db-center">
-              <button type="button" class="heart-pulse-btn" id="btnHeartPulse" title="发一个心跳贴贴">💗</button>
+              <button type="button" class="heart-pulse-btn" id="btnHeartPulse" title="点爱心一起长大（每日10次）">💗</button>
               <div class="db-dist" id="coupleDistance">相距 -- km</div>
               <div class="db-diff" id="coupleTempDiff">温差 --°</div>
             </div>
@@ -95,8 +101,9 @@
             </div>
           </div>
 
-          <div class="couple-sync-bar" id="coupleSyncStatus">
-            🔗 点右上角「⚙️ 配对」输入同一暗号，两台手机即可跨网实时互通！
+          <div class="growth-bar-pill" id="growthBadgeText">🍼 Lv.1 小奶团 · 今日10/10</div>
+          <div class="couple-sync-bar" id="coupleSyncStatus" style="display:none">
+            点右上角「⚙️ 配对」开始双人同步
           </div>
 
           <!-- 实时同屏感知条：TA 此刻正在逛哪个页面 -->
@@ -186,7 +193,7 @@
         <div class="duo-card">
           <div class="card-head">
             <div class="card-title"><span class="title-ico">💌</span>一键拍拍 TA</div>
-            <span class="card-sub">实时飘心送达</span>
+            <button type="button" class="text-btn" id="btnClearPokes">清空动态</button>
           </div>
           <div class="poke-grid" id="pokeGrid">
             <button type="button" class="poke-btn" data-poke="想你啦，企鹅和小羊贴贴 💕">💕 想你啦</button>
@@ -210,7 +217,7 @@
         </div>
 
         <footer class="app-footer">
-          🐧 企鹅与小羊 🐑 · 双城情侣小屋 V12 (3D大平层)<br/>
+          🐧 企鹅与小羊 🐑 · 双城情侣小屋 V13<br/>
           <button type="button" class="footer-secret-link" id="btnFooterSecretPeriod">· 小羊私密手账 ·</button>
           <button type="button" class="footer-secret-link" id="btnForceUpdate">· 🔄 检查更新 ·</button>
         </footer>
@@ -262,24 +269,31 @@
             <button type="button" data-tool="scene">🌈 空间</button>
           </div>
 
-          <!-- 工具1：📸 拍照上传 → 5 面立体透视建 3D 室内空间！ -->
+          <!-- 工具1：📸 拍照智能大改 3D 户型 & 5 种真实异形建筑一键切换！ -->
           <div class="home-tool-pane active" id="pane_photo3d">
-            <div class="free-ai-desc">上传一张客厅/卧室/阳台照片，自动按左墙、主墙、右墙、吊顶、地板 5 面立体展开为 3D 内部空间：</div>
+            <div class="free-ai-desc">上传照片后自动分析构图与光影，为你智能设计专属 3D 异形房型，也可直接切换 5 种真实建筑：</div>
             <label class="primary-pill-btn" style="display:block;text-align:center;padding:12px;font-size:14px;cursor:pointer;margin-bottom:9px">
-              📸 拍照 / 选图 · 5面立体建3D内景
+              📸 拍照 / 选图 · 智能大改 3D 房子设计
               <input type="file" id="inpPhoto3DRoomAll" accept="image/*" hidden />
             </label>
-            <div class="photo3d-walls-grid">
+            <div class="arch-chips-row" id="archStyleChips">
+              <button type="button" class="active" data-arch="loft_duplex">🏢 双层复式</button>
+              <button type="button" data-arch="l_villa">🏛️ L型大平层</button>
+              <button type="button" data-arch="bay_sea">🌊 弧形海景房</button>
+              <button type="button" data-arch="attic_cabin">🏡 尖顶木屋</button>
+              <button type="button" data-arch="photo_interior">🖼️ 5面实景厅</button>
+            </div>
+            <div class="photo3d-walls-grid" style="margin-top:8px">
               <label class="secondary-pill-btn wall-pick-btn">
-                🖼️ 单独换主墙
+                🖼️ 换主墙
                 <input type="file" id="inpPhoto3DBack" accept="image/*" hidden />
               </label>
               <label class="secondary-pill-btn wall-pick-btn">
-                🧱 单独换左墙
+                🧱 换左墙
                 <input type="file" id="inpPhoto3DLeft" accept="image/*" hidden />
               </label>
               <label class="secondary-pill-btn wall-pick-btn">
-                🪵 单独换地板
+                🪵 换地板
                 <input type="file" id="inpPhoto3DFloor" accept="image/*" hidden />
               </label>
             </div>
@@ -572,6 +586,12 @@
             <div class="qstat"><span class="ql">气压</span><span class="qv" id="qsPress">--</span></div>
           </div>
 
+          <!-- #3 生活出行小贴士置顶到天气首屏上方，出门一眼看清穿衣带伞 -->
+          <div class="duo-card">
+            <div class="card-head"><div class="card-title"><span class="title-ico">🎀</span>生活出行小贴士</div></div>
+            <div class="life-grid" id="lifeGrid"></div>
+          </div>
+
           <div class="duo-card">
             <div class="card-head">
               <div class="card-title"><span class="title-ico">✨</span>今日自然奇观速览</div>
@@ -680,11 +700,6 @@
               <div class="m-tag" id="dewVal">露点 --°</div>
               <div class="m-foot" id="cloudVal">云量 --%</div>
             </div>
-          </div>
-
-          <div class="duo-card">
-            <div class="card-head"><div class="card-title"><span class="title-ico">🎀</span>生活出行小贴士</div></div>
-            <div class="life-grid" id="lifeGrid"></div>
           </div>
         </div>
 
@@ -1015,12 +1030,13 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="three.min.js?v=12"></script>
-  <script src="sync_engine.js?v=12"></script>
-  <script src="audio_studio.js?v=12"></script>
-  <script src="couple_plus.js?v=12"></script>
-  <script src="ai_companion.js?v=12"></script>
-  <script src="home_builder.js?v=12"></script>
-  <script src="app.js?v=12"></script>
+  <script src="three.min.js?v=13"></script>
+  <script src="duo_3d_mascots.js?v=13"></script>
+  <script src="sync_engine.js?v=13"></script>
+  <script src="audio_studio.js?v=13"></script>
+  <script src="couple_plus.js?v=13"></script>
+  <script src="ai_companion.js?v=13"></script>
+  <script src="home_builder.js?v=13"></script>
+  <script src="app.js?v=13"></script>
 </body>
 </html>

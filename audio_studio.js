@@ -60,7 +60,82 @@
     isSeeking: false,
     floatDismissed: false,
     activeTab: 'viewCouple',
+    lyrics: [], // [{ t: seconds, text: '...' }]
+    lyricTrackId: '',
+    currentLyricLine: '',
+    lastSharedTrackName: '',
   };
+
+  // ==================== 实时同步滚动歌词引擎（自动匹配 lrclib.net） ====================
+  function parseLrc(lrcText) {
+    const out = [];
+    String(lrcText || '').split(/\r?\n/).forEach(line => {
+      const m = line.match(/\[(\d+):(\d+(?:\.\d+)?)\](.*)/);
+      if (m) {
+        const sec = Number(m[1]) * 60 + Number(m[2]);
+        const txt = m[3].trim();
+        if (txt) out.push({ t: sec, text: txt });
+      }
+    });
+    return out.sort((a, b) => a.t - b.t);
+  }
+
+  async function loadLyricsForTrack(trk) {
+    if (!trk || trk.kind === 'builtin') {
+      st.lyrics = []; st.lyricTrackId = trk?.id || ''; st.currentLyricLine = '';
+      return;
+    }
+    if (st.lyricTrackId === trk.id && st.lyrics.length) return;
+    st.lyricTrackId = trk.id;
+    st.lyrics = [];
+    st.currentLyricLine = '';
+
+    const cleanName = String(trk.name || '').replace(/\(.*?\)|\[.*?\]|（.*?）|【.*?】/g, ' ').replace(/[-_]+/g, ' ').trim();
+    if (!cleanName) return;
+
+    const cacheKey = 'ps_lrc_' + cleanName.toLowerCase().slice(0, 48);
+    try {
+      const cached = localStorage.getItem(cacheKey);
+      if (cached) {
+        st.lyrics = JSON.parse(cached);
+        if (st.lyrics.length) { st.currentLyricLine = st.lyrics[0].text; syncMusicUI(); return; }
+      }
+    } catch {}
+
+    try {
+      const res = await fetch('https://lrclib.net/api/search?q=' + encodeURIComponent(cleanName));
+      if (!res.ok) return;
+      const list = await res.json();
+      const hit = Array.isArray(list) ? (list.find(x => x.syncedLyrics) || list[0]) : null;
+      if (hit && hit.syncedLyrics) {
+        const parsed = parseLrc(hit.syncedLyrics);
+        if (parsed.length && st.lyricTrackId === trk.id) {
+          st.lyrics = parsed;
+          st.currentLyricLine = parsed[0].text;
+          try { localStorage.setItem(cacheKey, JSON.stringify(parsed)); } catch {}
+          syncMusicUI();
+        }
+      }
+    } catch {}
+  }
+
+  function updateCurrentLyric(sec) {
+    if (!st.lyrics.length) return;
+    let line = st.lyrics[0].text;
+    for (let i = 0; i < st.lyrics.length; i++) {
+      if (sec >= st.lyrics[i].t - 0.15) line = st.lyrics[i].text;
+      else break;
+    }
+    if (line !== st.currentLyricLine) {
+      st.currentLyricLine = line;
+      if ($('homeVinylSub') && !st.syncProgressText && st.isMusicPlaying) {
+        $('homeVinylSub').textContent = `♪ ${line}`;
+      }
+      if ($('audioFloatText') && st.isMusicPlaying) {
+        $('audioFloatText').textContent = `♪ ${line}`;
+      }
+    }
+  }
 
   const $ = id => document.getElementById(id);
   const esc = s => String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
@@ -98,6 +173,7 @@
       if ($('audioCurTime')) $('audioCurTime').textContent = fmtSec(el.currentTime);
       if ($('audioDurTime')) $('audioDurTime').textContent = fmtSec(el.duration);
       if ($('audioSeekBar')) $('audioSeekBar').value = Math.round((el.currentTime / el.duration) * 100);
+      updateCurrentLyric(el.currentTime);
     });
     el.addEventListener('loadedmetadata', () => { if ($('audioDurTime')) $('audioDurTime').textContent = fmtSec(el.duration); });
     el.addEventListener('error', () => {
@@ -208,8 +284,13 @@
     try {
       await el.play();
       st.isMusicPlaying = true; st.waitingFirstGesture = false;
+      loadLyricsForTrack(trk);
       if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: trk.name, artist: '企鹅与小羊 · 双城BGM' });
-      if (!isAutoAttempt) window.BunnyBridge?.shareNowPlaying(trk.name);
+      // 同一首歌只发一次播放动态，不再重复刷屏
+      if (!isAutoAttempt && st.lastSharedTrackName !== trk.name) {
+        st.lastSharedTrackName = trk.name;
+        window.BunnyBridge?.shareNowPlaying(trk.name);
+      }
     } catch (err) {
       st.isMusicPlaying = false;
       if (err && err.name === 'NotAllowedError') st.waitingFirstGesture = true;
@@ -457,9 +538,11 @@
     if ($('homeVinylTitle')) $('homeVinylTitle').textContent = cur ? cur.name : '歌单为空 · 点 🎶 导入歌曲';
     if ($('homeVinylSub')) {
       if (st.syncProgressText) $('homeVinylSub').textContent = st.syncProgressText;
-      else if (st.isMusicPlaying) $('homeVinylSub').textContent = cur && cur.kind === 'local' && cur.cloudRoomHash === rh && rh ? '💕 双人已同步 · 播放中' : '🎵 正在播放...';
-      else if (st.waitingFirstGesture) $('homeVinylSub').textContent = '✨ 轻点屏幕或点 ▶ 自动播放';
-      else $('homeVinylSub').textContent = cur ? (st.autoPlay ? '谁登录都自动播 · 点 ▶ 播放' : '已暂停') : '点右侧 🎶 导入你们喜欢的歌';
+      else if (st.isMusicPlaying) {
+        if (st.currentLyricLine) $('homeVinylSub').textContent = `♪ ${st.currentLyricLine}`;
+        else $('homeVinylSub').textContent = cur && cur.kind === 'builtin' ? '♪ 温柔八音盒旋律流淌中...' : '♪ 正在匹配同步歌词...';
+      } else if (st.waitingFirstGesture) $('homeVinylSub').textContent = '✨ 轻点屏幕或点 ▶ 自动播放';
+      else $('homeVinylSub').textContent = cur ? '已暂停 · 点 ▶ 继续听歌' : '点右侧 🎶 导入你们喜欢的歌';
     }
     if ($('btnHomePlayPause')) $('btnHomePlayPause').textContent = st.isMusicPlaying ? '⏸' : '▶';
     if ($('homeVinylDisc')) $('homeVinylDisc').classList.toggle('spinning', st.isMusicPlaying);

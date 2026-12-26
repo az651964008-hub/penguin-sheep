@@ -194,7 +194,9 @@
     COUPLE: 'ps_couple_cfg_v3',
     PARTNER_CITY: 'ps_partner_city_v3',
     FEED: 'ps_couple_feed_v3',
+    GROWTH: 'ps_growth_v13',
   };
+  const HEART_DAILY_LIMIT = 10;
 
   function loadJson(k, fb) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fb; } catch { return fb; } }
   function saveJson(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
@@ -224,6 +226,7 @@
       syncMode: 'cloud',
     }),
     feed: loadJson(LS.FEED, { pokes: [], notes: [], wishes: [], seenIds: [] }),
+    growth: loadJson(LS.GROWTH, { totalHearts: 0, todayDate: new Date().toISOString().slice(0, 10), todayCount: 0 }),
 
     hourlyMode: 'temp',
     activeTab: 'viewCouple',
@@ -672,7 +675,22 @@
     hostEl.innerHTML = html;
   }
 
-  // ==================== 💕 首页：企鹅 🐧 & 小羊 🐑 双人视图 ====================
+  function getHeartTodayRemaining() {
+    const today = new Date().toISOString().slice(0, 10);
+    if (state.growth.todayDate !== today) {
+      state.growth.todayDate = today;
+      state.growth.todayCount = 0;
+      saveJson(LS.GROWTH, state.growth);
+    }
+    return Math.max(0, HEART_DAILY_LIMIT - (state.growth.todayCount || 0));
+  }
+
+  function getGrowthStatus() {
+    if (window.Bunny3DMascot) return window.Bunny3DMascot.getGrowthInfo(state.growth.totalHearts || 0);
+    return { cur: { lv: 1, name: '小奶团', scale: 0.72, badge: '🍼 Lv.1 小奶团' }, next: { need: 15, name: '软萌幼崽' }, pts: state.growth.totalHearts || 0 };
+  }
+
+  // ==================== 💕 首页：企鹅 🐧 & 小羊 🐑 3D 双人成长舞台 ====================
   function renderCoupleView() {
     const c = state.couple;
     const dayMode = c.dayMode || 'meet'; // 支持「认识第X天 / 在一起第X天」一键切换
@@ -684,6 +702,20 @@
     $('dwMyRoleIco').textContent = c.role === 'B' ? '🐑' : '🐧';
     $('dwPtRoleIco').textContent = c.role === 'B' ? '🐧' : '🐑';
 
+    // #5 受邀进入的小绵羊隐藏「⚙️ 配对」与同步设置按钮，仅创建房间的企鹅可见
+    const hideSetup = !!c.isInvited;
+    if ($('btnOpenCoupleSetup')) $('btnOpenCoupleSetup').style.display = hideSetup ? 'none' : '';
+    if ($('btnSyncBadge')) $('btnSyncBadge').style.display = hideSetup ? 'none' : '';
+
+    // #6 成长进度与今日爱心剩余次数
+    const gInfo = getGrowthStatus();
+    const hRem = getHeartTodayRemaining();
+    if ($('growthBadgeText')) {
+      $('growthBadgeText').textContent = gInfo.next
+        ? `${gInfo.cur.badge} · 差${Math.max(1, gInfo.next.need - gInfo.pts)}❤️长大 · 今日${hRem}/${HEART_DAILY_LIMIT}`
+        : `${gInfo.cur.badge} · 已满级 ✨ · 今日${hRem}/${HEART_DAILY_LIMIT}`;
+    }
+
     const myWmo = state.weather ? getWmo(state.weather.current.weather_code, state.weather.current.is_day) : { theme: 'clear', text: '--', icon: '☀️' };
     const ptWmo = state.partnerWeather ? getWmo(state.partnerWeather.current.weather_code, state.partnerWeather.current.is_day) : { theme: 'cloudy', text: '加载中', icon: '⛅' };
 
@@ -691,14 +723,19 @@
     const ptKind = c.role === 'B' ? 'penguin' : 'sheep';
     const myDay = state.weather ? state.weather.current.is_day : 1;
     const ptDay = state.partnerWeather ? state.partnerWeather.current.is_day : 1;
-    // 防抽搐：仅在角色/天气真正变化且未启用照片头像时才更新 SVG，绝不打断平滑呼吸浮动动画
     const usingPhoto = window.BunnyPlus?.isUsingPhotoAvatar?.() || false;
+
+    // 优先使用图 2 同款超萌 3D 立体企鹅 & 3D 小绵羊（随爱心成长等级一步步长大！）
     if (!usingPhoto || !window.BunnyPlus?.hasPhotoAvatar?.(c.role)) {
-      setAvatarStable($('coupleMyAvatar'), `svg_${myKind}_${myWmo.theme}_${myDay}`, renderCharacterSvg(myKind, myWmo.theme, myDay));
+      if (!window.Bunny3DMascot?.mountMini3D('coupleMyAvatar', myKind, gInfo.cur.lv, gInfo.cur.scale)) {
+        setAvatarStable($('coupleMyAvatar'), `svg_${myKind}_${myWmo.theme}_${myDay}`, renderCharacterSvg(myKind, myWmo.theme, myDay));
+      }
     }
     const ptRole = c.role === 'B' ? 'A' : 'B';
     if (!usingPhoto || !window.BunnyPlus?.hasPhotoAvatar?.(ptRole)) {
-      setAvatarStable($('couplePartnerAvatar'), `svg_${ptKind}_${ptWmo.theme}_${ptDay}`, renderCharacterSvg(ptKind, ptWmo.theme, ptDay));
+      if (!window.Bunny3DMascot?.mountMini3D('couplePartnerAvatar', ptKind, gInfo.cur.lv, gInfo.cur.scale)) {
+        setAvatarStable($('couplePartnerAvatar'), `svg_${ptKind}_${ptWmo.theme}_${ptDay}`, renderCharacterSvg(ptKind, ptWmo.theme, ptDay));
+      }
     }
 
     const dist = Math.round(haversineKm(state.city.lat, state.city.lon, state.partnerCity.lat, state.partnerCity.lon));
@@ -762,8 +799,15 @@
       if (syncEl) syncEl.style.display = 'none';
     }
 
-    $('pokeFeed').innerHTML = state.feed.pokes.slice(0, 5).map(p => `<div class="poke-item"><span><b>${escapeHtml(p.fromName)}</b>：${escapeHtml(p.text)}</span><time>${fmtTimeShort(p.ts)}</time></div>`).join('')
-      || '<div class="wish-empty-hint">点上面任意按钮给 TA 发个贴贴吧 💕</div>';
+    $('pokeFeed').innerHTML = state.feed.pokes.slice(0, 6).map(p => `
+      <div class="poke-item" data-pkid="${p.id}">
+        <span><b>${escapeHtml(p.fromName)}</b>：${escapeHtml(p.text)}</span>
+        <span class="poke-right"><time>${fmtTimeShort(p.ts)}</time><button type="button" class="note-del-btn" data-del-poke="${p.id}" title="删除">✕</button></span>
+      </div>
+    `).join('') || '<div class="wish-empty-hint">点上面任意按钮给 TA 发个贴贴吧 💕</div>';
+    $('pokeFeed').querySelectorAll('[data-del-poke]').forEach(btn => btn.addEventListener('click', () => {
+      publishCoupleEvent('poke_del', { id: btn.dataset.delPoke });
+    }));
 
     $('notesWall').innerHTML = state.feed.notes.slice(0, 15).map(n => `
       <div class="note-card ${n.role !== state.couple.role ? 'from-partner' : ''}" data-nid="${n.id}">
@@ -835,7 +879,7 @@
 
   function buildFullSnapshot() {
     return {
-      profile: { name: state.couple.myName, loveDate: state.couple.loveDate, meetDate: state.couple.meetDate || state.couple.loveDate, dayMode: state.couple.dayMode || 'meet', city: state.city },
+      profile: { name: state.couple.myName, loveDate: state.couple.loveDate, meetDate: state.couple.meetDate || state.couple.loveDate, dayMode: state.couple.dayMode || 'meet', totalHearts: state.growth.totalHearts || 0, city: state.city },
       plus: window.BunnyPlus ? window.BunnyPlus.exportSnapshot() : null,
       home: window.BunnyHome ? window.BunnyHome.exportSnapshot() : null,
       aiMemory: window.BunnyAI ? window.BunnyAI.exportSharedMemory() : '',
@@ -867,6 +911,10 @@
       if (p.loveDate) state.couple.loveDate = p.loveDate;
       if (p.meetDate) state.couple.meetDate = p.meetDate;
       if (p.dayMode) state.couple.dayMode = p.dayMode;
+      if (typeof p.totalHearts === 'number' && p.totalHearts > (state.growth.totalHearts || 0)) {
+        state.growth.totalHearts = p.totalHearts; saveJson(LS.GROWTH, state.growth);
+        window.BunnyHome?.refreshGrowth?.();
+      }
       if (p.city && p.city.lat) {
         const ch = Math.abs(p.city.lat - state.partnerCity.lat) > 0.02 || Math.abs(p.city.lon - state.partnerCity.lon) > 0.02;
         state.partnerCity = p.city; saveJson(LS.PARTNER_CITY, p.city);
@@ -877,11 +925,38 @@
       state.partnerPresence = { tab: evt.payload.tab, ts: evt.ts || Date.now() };
       renderPresenceBar();
     } else if (evt.type === 'poke') {
-      state.feed.pokes.unshift({ id: evt.id, role: evt.role, fromName: evt.fromName || 'TA', text: evt.payload.text, ts: evt.ts });
-      state.feed.pokes = state.feed.pokes.slice(0, 20);
-      if (isRemote && fromPartner) {
-        spawnHearts(12); showToast(`💌 ${evt.fromName}：${evt.payload.text}`);
-        if (state.activeTab !== 'viewCouple') $('coupleUnreadDot').classList.add('show');
+      const delP = state.feed.deletedPokes || [];
+      if (!delP.includes(evt.id) && !state.feed.pokes.some(x => x.id === evt.id)) {
+        state.feed.pokes.unshift({ id: evt.id, role: evt.role, fromName: evt.fromName || 'TA', text: evt.payload.text, ts: evt.ts });
+        state.feed.pokes = state.feed.pokes.slice(0, 20);
+        if (isRemote && fromPartner) {
+          spawnHearts(12); showToast(`💌 ${evt.fromName}：${evt.payload.text}`);
+          if (state.activeTab !== 'viewCouple') $('coupleUnreadDot').classList.add('show');
+        }
+      }
+    } else if (evt.type === 'poke_del' && evt.payload?.id) {
+      if (!Array.isArray(state.feed.deletedPokes)) state.feed.deletedPokes = [];
+      if (!state.feed.deletedPokes.includes(evt.payload.id)) state.feed.deletedPokes.push(evt.payload.id);
+      state.feed.deletedPokes = state.feed.deletedPokes.slice(-150);
+      state.feed.pokes = state.feed.pokes.filter(x => x.id !== evt.payload.id);
+    } else if (evt.type === 'poke_clear') {
+      if (!Array.isArray(state.feed.deletedPokes)) state.feed.deletedPokes = [];
+      state.feed.pokes.forEach(x => { if (!state.feed.deletedPokes.includes(x.id)) state.feed.deletedPokes.push(x.id); });
+      state.feed.deletedPokes = state.feed.deletedPokes.slice(-200);
+      state.feed.pokes = [];
+    } else if (evt.type === 'heart_grow' && fromPartner) {
+      const remotePts = Number(evt.payload?.totalHearts || 0);
+      if (remotePts > (state.growth.totalHearts || 0)) {
+        const oldLv = getGrowthStatus().cur.lv;
+        state.growth.totalHearts = remotePts;
+        saveJson(LS.GROWTH, state.growth);
+        const newInfo = getGrowthStatus();
+        window.Bunny3DMascot?.bounceAllMinis?.();
+        window.BunnyHome?.refreshGrowth?.();
+        if (newInfo.cur.lv > oldLv) {
+          spawnHearts(20, ['👑', '✨', '🐧', '🐑', '💕']);
+          showToast(`🎉 升级啦！企鹅和小羊长成了【${newInfo.cur.badge}】！`);
+        }
       }
     } else if (evt.type === 'note') {
       const delSet = state.feed.deletedNotes || [];
@@ -975,7 +1050,8 @@
     if (p.get('my')) state.couple.myName = p.get('my');
     if (p.get('partner')) state.couple.partnerName = p.get('partner');
     if (p.get('love')) state.couple.loveDate = p.get('love');
-    if (p.get('sync') === 'api' || p.get('sync') === 'cloud') state.couple.syncMode = p.get('sync');
+    if (p.get('meet')) state.couple.meetDate = p.get('meet');
+    if (p.get('invited') === '1' || p.get('role') === 'B') state.couple.isInvited = true;
     saveJson(LS.COUPLE, state.couple);
     try { history.replaceState({}, '', location.pathname); } catch {}
     showToast(`💕 已自动连入企鹅与小羊小屋「${room}」`);
@@ -1167,7 +1243,7 @@
       state.couple.meetDate = $('inpMeetDate')?.value || state.couple.loveDate;
       saveJson(LS.COUPLE, state.couple);
       startCoupleSync();
-      const url = `${location.origin}${location.pathname}?room=${encodeURIComponent(code)}&role=${ptR}&my=${encodeURIComponent(ptN)}&partner=${encodeURIComponent(myN)}&love=${encodeURIComponent(state.couple.loveDate)}`;
+      const url = `${location.origin}${location.pathname}?room=${encodeURIComponent(code)}&role=${ptR}&my=${encodeURIComponent(ptN)}&partner=${encodeURIComponent(myN)}&love=${encodeURIComponent(state.couple.loveDate)}&meet=${encodeURIComponent(state.couple.meetDate || state.couple.loveDate)}&invited=1`;
       try { await navigator.clipboard.writeText(url); showToast('🔗 邀请链接已复制！微信发给 TA，点开即自动变身另一半并互通 💕'); }
       catch { prompt('复制下方链接发给 TA：', url); }
     });
@@ -1194,7 +1270,7 @@
       $('coupleSetupDrawer').classList.remove('open');
       renderCoupleView();
       await startCoupleSync();
-      const url = `${location.origin}${location.pathname}?room=${encodeURIComponent(newCode)}&role=${ptR}&my=${encodeURIComponent(ptN)}&partner=${encodeURIComponent(myN)}&love=${encodeURIComponent(state.couple.loveDate)}`;
+      const url = `${location.origin}${location.pathname}?room=${encodeURIComponent(newCode)}&role=${ptR}&my=${encodeURIComponent(ptN)}&partner=${encodeURIComponent(myN)}&love=${encodeURIComponent(state.couple.loveDate)}&meet=${encodeURIComponent(state.couple.meetDate || state.couple.loveDate)}&invited=1`;
       try {
         await navigator.clipboard.writeText(url);
         showToast(`✅ 已踢出旧房间并换锁「${newCode}」，新邀请链接已复制，快发给 TA！`);
@@ -1203,7 +1279,37 @@
       }
     });
 
-    $('btnHeartPulse').addEventListener('click', () => { spawnHearts(14); publishCoupleEvent('poke', { text: '发来了一记企鹅抱小羊心跳贴贴 💗' }); showToast(`💗 已发给 ${state.couple.partnerName}`); });
+    // #6 每日限 10 次爱心贴贴，累计升级让 3D 小企鹅和小绵羊一步步长大！
+    $('btnHeartPulse').addEventListener('click', () => {
+      const rem = getHeartTodayRemaining();
+      if (rem <= 0) {
+        showToast(`💗 今天 ${HEART_DAILY_LIMIT} 次爱心贴贴已送满啦，明天再来一起喂大企鹅和小羊吧~`);
+        return;
+      }
+      const oldLv = getGrowthStatus().cur.lv;
+      state.growth.todayCount = (state.growth.todayCount || 0) + 1;
+      state.growth.totalHearts = (state.growth.totalHearts || 0) + 1;
+      saveJson(LS.GROWTH, state.growth);
+      const newInfo = getGrowthStatus();
+
+      spawnHearts(newInfo.cur.lv > oldLv ? 22 : 12);
+      window.Bunny3DMascot?.bounceAllMinis?.();
+      publishCoupleEvent('heart_grow', { totalHearts: state.growth.totalHearts });
+      publishCoupleEvent('poke', { text: `送出了一颗成长爱心 💗（${newInfo.cur.badge}）` });
+      if (newInfo.cur.lv > oldLv) {
+        window.BunnyHome?.refreshGrowth?.();
+        showToast(`🎉 升级长大啦！小企鹅和小绵羊进化成了【${newInfo.cur.badge}】！`);
+      } else {
+        showToast(`💗 成长值 +1（今日剩余 ${getHeartTodayRemaining()}/${HEART_DAILY_LIMIT} 次）`);
+      }
+      renderCoupleView();
+    });
+
+    $('btnClearPokes')?.addEventListener('click', () => {
+      if (!state.feed.pokes.length) return;
+      publishCoupleEvent('poke_clear', {});
+      showToast('🧹 已清空动态记录');
+    });
     $('pokeGrid').querySelectorAll('.poke-btn').forEach(b => b.addEventListener('click', () => { spawnHearts(8); publishCoupleEvent('poke', { text: b.dataset.poke }); showToast(`💌 已发给 ${state.couple.partnerName}`); }));
     const sendNote = () => { const t = $('noteInput').value.trim(); if (!t) return; $('noteInput').value = ''; publishCoupleEvent('note', { text: t }); spawnHearts(6, ['📝','💕']); showToast('📝 便利贴已同步给 TA'); };
     $('btnSendNote').addEventListener('click', sendNote);
@@ -1267,6 +1373,7 @@
     toast: msg => showToast(msg),
     hearts: (n, emojis) => spawnHearts(n, emojis),
     getRole: () => state.couple.role,
+    getGrowthInfo: () => getGrowthStatus(),
     getMyName: () => state.couple.myName || (state.couple.role === 'B' ? '小绵羊' : '小企鹅'),
     rerenderCouple: () => renderCoupleView(),
     switchTab: id => switchTab(id),
@@ -1319,7 +1426,7 @@
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (!swReloading) { swReloading = true; location.reload(); }
       });
-      navigator.serviceWorker.register('sw.js?v=12').then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register('sw.js?v=13').then(reg => reg.update()).catch(() => {});
     }
     await Promise.all([refreshData(), fetchPartnerWeather()]);
     startCoupleSync();
