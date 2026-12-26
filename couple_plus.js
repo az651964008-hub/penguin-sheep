@@ -494,7 +494,7 @@
     if (ptSt && ptSt.likes > 1) ptSt.likes = 1;
     const myLiked = myValid && mySt.likes > 0;
     const ptLiked = ptValid && ptSt.likes > 0;
-    if ($('myWxStatusBadge')) $('myWxStatusBadge').textContent = myValid ? `${mySt.ico} ${mySt.label}${myLiked ? ' ❤️' : ''}` : '✨ 设个状态';
+    if ($('myWxStatusBadge')) $('myWxStatusBadge').textContent = myValid ? `${mySt.ico} ${mySt.label}${myLiked ? ' ❤️' : ''}` : '✨ 设状态';
     if ($('myWxStatusNote')) $('myWxStatusNote').textContent = myValid && mySt.note ? `“${mySt.note}”` : '';
     if ($('partnerWxStatusBadge')) $('partnerWxStatusBadge').textContent = ptValid ? `${ptSt.ico} ${ptSt.label}` : '☁️ 等TA设状态';
     if ($('partnerWxStatusNote')) $('partnerWxStatusNote').textContent = ptValid && ptSt.note ? `“${ptSt.note}”` : '';

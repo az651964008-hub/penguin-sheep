@@ -12,8 +12,8 @@
   <title>企鹅与小羊 · 双城情侣小屋</title>
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="icon-512.png" />
-  <link rel="manifest" href="manifest.json?v=19" />
-  <link rel="stylesheet" href="style.css?v=19" />
+  <link rel="manifest" href="manifest.json?v=20" />
+  <link rel="stylesheet" href="style.css?v=20" />
 </head>
 <body class="theme-clear-day">
   <div class="bg-canvas" id="bgCanvas">
@@ -225,7 +225,7 @@
         </div>
 
         <footer class="app-footer">
-          🐧 企鹅与小羊 🐑 · 双城情侣小屋 V19<br/>
+          🐧 企鹅与小羊 🐑 · 双城情侣小屋 V20<br/>
           <button type="button" class="footer-secret-link" id="btnFooterSecretPeriod">· 小羊私密手账 ·</button>
           <button type="button" class="footer-secret-link" id="btnForceUpdate">· 🔄 检查更新 ·</button>
         </footer>
@@ -255,20 +255,29 @@
               <button type="button" id="btnRedo3D" class="hud-redo-btn" title="暂无可重做操作" disabled>↪️</button>
               <button type="button" id="btnReset3DView" title="回正视角">🎯</button>
             </div>
-            <!-- 极简半透明编辑浮条（支持一键上二楼露台/放回一楼） -->
+            <!-- 全三维（X/Y水平 + Z高度）半透明编辑浮条：支持拖动 3D 升降箭头或滑块自由调高 -->
             <div class="home-edit-dock" id="homeEditDock" style="display:none">
-              <span class="ed-title" id="editDockTitle">点中 3D 物品（脚下亮圈可拖）</span>
-              <div class="ed-btns">
-                <button type="button" id="btn3dFloor" disabled>⬆2楼</button>
-                <button type="button" id="btn3dSmaller" disabled>小</button>
-                <button type="button" id="btn3dBigger" disabled>大</button>
-                <button type="button" id="btn3dRot" disabled>↻</button>
-                <button type="button" class="danger" id="btn3dDel" disabled>🗑</button>
-                <button type="button" class="ok" id="btn3dDone">✓</button>
+              <div class="ed-row1">
+                <span class="ed-title" id="editDockTitle">点中 3D 物品（拖圆环移平面 · 拖金箭调高度）</span>
+                <div class="ed-btns">
+                  <button type="button" id="btn3dAxisMode" class="axis-btn" title="切换手指拖动轴向：水平平面 / 上下Z轴">↔平面</button>
+                  <button type="button" id="btn3dSmaller" disabled>小</button>
+                  <button type="button" id="btn3dBigger" disabled>大</button>
+                  <button type="button" id="btn3dRot" disabled>↻</button>
+                  <button type="button" class="danger" id="btn3dDel" disabled>🗑</button>
+                  <button type="button" class="ok" id="btn3dDone">✓</button>
+                </div>
+              </div>
+              <div class="ed-row2" id="editDockZRow">
+                <span class="ed-z-tag">↕Z高 <b id="editDockZVal">0.0m</b></span>
+                <button type="button" class="ed-z-step" id="btn3dZDown" disabled>−</button>
+                <input type="range" id="rng3dHeight" min="0" max="6.8" step="0.05" value="0" disabled />
+                <button type="button" class="ed-z-step" id="btn3dZUp" disabled>+</button>
+                <button type="button" class="ed-z-floor" id="btn3dFloor" disabled>⬆2楼</button>
               </div>
             </div>
           </div>
-          <div class="free-stage-tip">🌀 单指 360° 旋转欣赏精雕 3D 庭院别墅 · 双指缩放 · 点「✋ 移动」可送企鹅小羊上二楼</div>
+          <div class="free-stage-tip">🌀 单指 360° 旋转 · 双指缩放 · 点「✋ 移动」可拖动水平平面与上下 Z 轴高度（支持上二楼/挂墙/摆桌上）</div>
         </div>
 
         <!-- 🏡 3D 别墅设计台 -->
@@ -1064,13 +1073,13 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="three.min.js?v=19"></script>
-  <script src="duo_3d_mascots.js?v=19"></script>
-  <script src="sync_engine.js?v=19"></script>
-  <script src="audio_studio.js?v=19"></script>
-  <script src="couple_plus.js?v=19"></script>
-  <script src="ai_companion.js?v=19"></script>
-  <script src="home_builder.js?v=19"></script>
-  <script src="app.js?v=19"></script>
+  <script src="three.min.js?v=20"></script>
+  <script src="duo_3d_mascots.js?v=20"></script>
+  <script src="sync_engine.js?v=20"></script>
+  <script src="audio_studio.js?v=20"></script>
+  <script src="couple_plus.js?v=20"></script>
+  <script src="ai_companion.js?v=20"></script>
+  <script src="home_builder.js?v=20"></script>
+  <script src="app.js?v=20"></script>
 </body>
 </html>

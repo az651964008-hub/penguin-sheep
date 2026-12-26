@@ -168,19 +168,21 @@
 
   let st = loadState();
   let editMode = false;
+  let dragAxisMode = 'plane'; // 'plane' (水平X/Y平面) | 'vertical' (上下Z高度轴)
   let insideView = false;
   let selectedId = null;
   let isGenerating = false;
   let isBuildingPhoto3D = false;
   let lastSceneSig = '';
+  const MAX_ITEM_HEIGHT = 6.8;
   const MAX_UNDO_STEPS = 25;
   const undoStack = []; // [{ label, activeRoomId, rooms }]
   const redoStack = []; // [{ label, activeRoomId, rooms }]
 
   const LIGHT_MOODS = {
-    day:    { label: '☀️ 白天柔光', hemiTop: 0xfffbf2, hemiBot: 0xd9c2a6, hemiInt: 0.92, keyCol: 0xfff4e0, keyInt: 1.15, rimCol: 0xdceeff, rimInt: 0.38, exp: 1.14, stageBg: 'radial-gradient(circle at 50% 25%, #fff5ee 0%, #e0f2fe 58%, #fce7f3 100%)' },
-    sunset: { label: '🌇 傍晚暖灯', hemiTop: 0xffd1a8, hemiBot: 0xa86f68, hemiInt: 0.78, keyCol: 0xff9b54, keyInt: 1.02, rimCol: 0xf472b6, rimInt: 0.42, exp: 1.04, stageBg: 'radial-gradient(circle at 50% 22%, #ffedd5 0%, #fbcfe8 54%, #c4b5fd 100%)' },
-    night:  { label: '🌙 深夜氛围', hemiTop: 0x8ea7e9, hemiBot: 0x3b2c4e, hemiInt: 0.56, keyCol: 0x9bb8ff, keyInt: 0.48, rimCol: 0xffb86c, rimInt: 0.58, exp: 0.92, stageBg: 'radial-gradient(circle at 50% 20%, #312e81 0%, #1e1b4b 62%, #0f172a 100%)' },
+    day:    { label: '☀️ 白天柔光', hemiTop: 0xfff8ed, hemiBot: 0xb99a78, hemiInt: 0.48, keyCol: 0xffeed2, keyInt: 1.32, rimCol: 0xb8dcff, rimInt: 0.34, exp: 1.00, stageBg: 'radial-gradient(circle at 50% 25%, #fff5ee 0%, #e0f2fe 58%, #fce7f3 100%)' },
+    sunset: { label: '🌇 傍晚暖灯', hemiTop: 0xffc694, hemiBot: 0x7d4c49, hemiInt: 0.42, keyCol: 0xff8b3d, keyInt: 1.18, rimCol: 0xf472b6, rimInt: 0.42, exp: 0.94, stageBg: 'radial-gradient(circle at 50% 22%, #ffedd5 0%, #fbcfe8 54%, #c4b5fd 100%)' },
+    night:  { label: '🌙 深夜氛围', hemiTop: 0x6f8ad9, hemiBot: 0x261a38, hemiInt: 0.34, keyCol: 0x84a5ff, keyInt: 0.46, rimCol: 0xffb05c, rimInt: 0.56, exp: 0.86, stageBg: 'radial-gradient(circle at 50% 20%, #312e81 0%, #1e1b4b 62%, #0f172a 100%)' },
   };
 
   const QUICK_FURN_PRESETS = {
@@ -244,6 +246,9 @@
     roomGroup: null,
     itemGroup: null,
     selRing: null,
+    selLiftHandle: null,
+    selPlumbLine: null,
+    selGroundDot: null,
     animId: 0,
     clock: null,
     theta: 0.48,
@@ -260,6 +265,7 @@
     hemiLight: null,
     keyLight: null,
     rimLight: null,
+    envTex: null,
     isActive: false,
   };
 
@@ -403,10 +409,12 @@
       scale: 0.92, rotY: 0,
     };
     room.items.push(item);
+    selectedId = item.id;
+    editMode = true;
     addLog(`🛋️ ${who} 添置了【${spec.name}】`);
     syncHome(); rebuildScene(true); renderHome();
     bridge()?.hearts(8, ['🛋️', '✨', '💕']);
-    bridge()?.toast(`✨ 已添置【${spec.name}】，点「✋ 移动」可随意摆位~`);
+    bridge()?.toast(`✨ 已添置【${spec.name}】并选中！拖平面移位 · 拖金色箭头或滑块调 Z 轴高度`);
   }
 
   // ==================== IndexedDB（照片摆件缓存） ====================
@@ -484,7 +492,7 @@
     });
   }
 
-  // ==================== 电影级程序化微缩纹理 ====================
+  // ==================== 电影级 PBR 程序化微缩纹理（漫反射 + 凹凸法线 + 接触阴影） ====================
   function setSrgb(tex) {
     if (tex && THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
@@ -495,6 +503,108 @@
     const hsl = {}; col.getHSL(hsl);
     col.setHSL(hsl.h, hsl.s, Math.max(0.24, Math.min(0.96, hsl.l + amt)));
     return '#' + col.getHexString();
+  }
+
+  // 程序化微缩建筑壁面灰泥纹理（自带细腻颗粒与微弱光影起伏，彻底消除塑料平滑感！）
+  const pbrTexCache = new Map();
+  function makePlasterTex(hex = '#fbf6ef') {
+    const key = 'plaster_' + hex;
+    if (pbrTexCache.has(key)) return pbrTexCache.get(key);
+    const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = hex; ctx.fillRect(0, 0, 256, 256);
+    const hi = shiftHex(hex, 0.03), lo = shiftHex(hex, -0.04);
+    for (let i = 0; i < 2400; i++) {
+      ctx.fillStyle = i % 2 === 0 ? hi : lo;
+      ctx.globalAlpha = 0.28;
+      ctx.fillRect((i * 73) % 256, (i * 137) % 256, 2 + (i % 3), 2);
+    }
+    ctx.globalAlpha = 1;
+    const tex = setSrgb(new THREE.CanvasTexture(c));
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(3, 3);
+    pbrTexCache.set(key, tex);
+    return tex;
+  }
+
+  function makeNoiseBumpTex(scale = 2, pattern = 'plaster') {
+    const key = 'bump_' + pattern + '_' + scale;
+    if (pbrTexCache.has(key)) return pbrTexCache.get(key);
+    const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, 256, 256);
+    if (pattern === 'wood') {
+      const planks = 12, ph = 256 / planks;
+      for (let r = 0; r < planks; r++) {
+        ctx.fillStyle = r % 2 === 0 ? '#8c8c8c' : '#767676';
+        ctx.fillRect(0, r * ph, 256, ph);
+        ctx.strokeStyle = '#525252'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(0, r * ph); ctx.lineTo(256, r * ph); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 1;
+        for (let g = 0; g < 3; g++) {
+          const yy = r * ph + (g + 0.5) * (ph / 3);
+          ctx.beginPath(); ctx.moveTo(0, yy); ctx.bezierCurveTo(85, yy + 2, 170, yy - 2, 256, yy); ctx.stroke();
+        }
+      }
+    } else if (pattern === 'fabric') {
+      for (let y = 0; y < 256; y += 4) {
+        ctx.fillStyle = y % 8 === 0 ? '#969696' : '#6c6c6c';
+        ctx.fillRect(0, y, 256, 2);
+      }
+      for (let x = 0; x < 256; x += 4) {
+        ctx.fillStyle = 'rgba(255,255,255,0.14)';
+        ctx.fillRect(x, 0, 1.5, 256);
+      }
+    } else if (pattern === 'roof') {
+      for (let y = 0; y < 256; y += 16) {
+        ctx.fillStyle = '#9a9a9a'; ctx.fillRect(0, y, 256, 12);
+        ctx.fillStyle = '#4e4e4e'; ctx.fillRect(0, y + 12, 256, 4);
+      }
+    } else {
+      for (let i = 0; i < 3200; i++) {
+        const v = 104 + ((i * 29) % 48);
+        ctx.fillStyle = `rgb(${v},${v},${v})`;
+        ctx.fillRect((i * 53) % 256, (i * 97) % 256, 2 + (i % 2), 2);
+      }
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(scale, scale);
+    pbrTexCache.set(key, tex);
+    return tex;
+  }
+
+  function makeContactShadowTex() {
+    if (pbrTexCache.has('ao_contact')) return pbrTexCache.get('ao_contact');
+    const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(64, 64, 6, 64, 64, 62);
+    g.addColorStop(0, 'rgba(38, 28, 20, 0.34)');
+    g.addColorStop(0.52, 'rgba(38, 28, 20, 0.14)');
+    g.addColorStop(1, 'rgba(38, 28, 20, 0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
+    const tex = new THREE.CanvasTexture(c);
+    pbrTexCache.set('ao_contact', tex);
+    return tex;
+  }
+
+  function makeStudioEnvMap(renderer) {
+    try {
+      if (!THREE.PMREMGenerator) return null;
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const envScene = new THREE.Scene();
+      // 中暗灰暖基调 + 局域高亮灯箱，既能让玻璃/金属/水面出现锐利高级倒影，又绝不冲白漫反射材质！
+      envScene.background = new THREE.Color(0x524b46);
+      const topPanel = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), new THREE.MeshBasicMaterial({ color: 0xfff6ea, side: THREE.DoubleSide }));
+      topPanel.position.set(0, 9, 0); topPanel.rotation.x = Math.PI / 2; envScene.add(topPanel);
+      const warmBox = new THREE.Mesh(new THREE.PlaneGeometry(7, 5), new THREE.MeshBasicMaterial({ color: 0xffcf96, side: THREE.DoubleSide }));
+      warmBox.position.set(10, 4, 7); warmBox.lookAt(0, 0, 0); envScene.add(warmBox);
+      const skyBox = new THREE.Mesh(new THREE.PlaneGeometry(8, 5), new THREE.MeshBasicMaterial({ color: 0x93c5fd, side: THREE.DoubleSide }));
+      skyBox.position.set(-10, 5, -6); skyBox.lookAt(0, 0, 0); envScene.add(skyBox);
+      const floorBounce = new THREE.Mesh(new THREE.PlaneGeometry(24, 24), new THREE.MeshBasicMaterial({ color: 0x3f362e, side: THREE.DoubleSide }));
+      floorBounce.position.set(0, -7, 0); floorBounce.rotation.x = -Math.PI / 2; envScene.add(floorBounce);
+      const rt = pmrem.fromScene(envScene, 0.04);
+      pmrem.dispose();
+      return rt.texture;
+    } catch { return null; }
   }
 
   function makeWoodFloorTex(hex = '#e2c7a4') {
@@ -654,25 +764,37 @@
     const isNight = wb.isDay === 0 || feat.lightingMood === 'dreamy_night';
     const glowBoost = isNight ? 1.55 : (feat.lightingMood === 'sunset_amber' ? 1.3 : 1.15);
 
-    const mPlaster = new THREE.MeshStandardMaterial({ color: new THREE.Color(pal.wall || '#fbf6ef'), roughness: 0.66, metalness: 0.02 });
-    const mWood = new THREE.MeshStandardMaterial({ map: makeWoodFloorTex(pal.floor || '#e2c7a4'), roughness: 0.44, metalness: 0.04 });
-    const mWarmWood = new THREE.MeshStandardMaterial({ color: new THREE.Color(pal.wood || '#b98250'), roughness: 0.5 });
-    const mDarkWood = new THREE.MeshStandardMaterial({ color: new THREE.Color(shiftHex(pal.wood || '#b98250', -0.22)), roughness: 0.62 });
-    const mAccent = new THREE.MeshStandardMaterial({ color: new THREE.Color(pal.accent || '#d6976c'), roughness: 0.72 });
-    const mRoof = new THREE.MeshStandardMaterial({ color: new THREE.Color(pal.roof || '#c88d5c'), roughness: 0.68 });
-    const mGrass = new THREE.MeshStandardMaterial({ map: makeGrassTex(pal.lawn || '#799550'), roughness: 0.9 });
-    const mSand = new THREE.MeshStandardMaterial({ color: 0xf4e7d2, roughness: 0.74 });
-    const mRedRug = new THREE.MeshStandardMaterial({ map: makeRugTex(pal.rug || '#9c422f'), roughness: 0.92 });
-    const mSofa = new THREE.MeshStandardMaterial({ color: 0xefe3d4, roughness: 0.8 });
-    const mBed = new THREE.MeshStandardMaterial({ color: 0xfaf3ea, roughness: 0.82 });
-    const mThrow = new THREE.MeshStandardMaterial({ color: new THREE.Color(pal.accent || '#caa68a'), roughness: 0.88 });
-    const mPillow = new THREE.MeshStandardMaterial({ color: 0xfffdf9, roughness: 0.72 });
-    const mGlass = new THREE.MeshStandardMaterial({ color: 0xe6f2ff, transparent: true, opacity: 0.28, roughness: 0.06, metalness: 0.12 });
-    const mMetal = new THREE.MeshStandardMaterial({ color: 0x2c2c30, roughness: 0.32, metalness: 0.68 });
-    const mChrome = new THREE.MeshStandardMaterial({ color: 0xd4d4d8, roughness: 0.22, metalness: 0.82 });
+    const mPlaster = new THREE.MeshStandardMaterial({ map: makePlasterTex(pal.wall || '#f3ebe0'), bumpMap: makeNoiseBumpTex(3, 'plaster'), bumpScale: 0.036, roughness: 0.78, metalness: 0.02, envMapIntensity: 0.22 });
+    const mWood = new THREE.MeshStandardMaterial({ map: makeWoodFloorTex(pal.floor || '#d5b38a'), bumpMap: makeNoiseBumpTex(3, 'wood'), bumpScale: 0.042, roughness: 0.44, metalness: 0.04, envMapIntensity: 0.32 });
+    const mWarmWood = new THREE.MeshStandardMaterial({ map: makeWoodFloorTex(pal.wood || '#b57b48'), bumpMap: makeNoiseBumpTex(2, 'wood'), bumpScale: 0.034, roughness: 0.50, metalness: 0.04, envMapIntensity: 0.28 });
+    const mDarkWood = new THREE.MeshStandardMaterial({ map: makeWoodFloorTex(shiftHex(pal.wood || '#b57b48', -0.24)), bumpMap: makeNoiseBumpTex(2, 'wood'), bumpScale: 0.036, roughness: 0.58, metalness: 0.06, envMapIntensity: 0.25 });
+    const mAccent = new THREE.MeshStandardMaterial({ color: new THREE.Color(pal.accent || '#d08b5e'), bumpMap: makeNoiseBumpTex(4, 'fabric'), bumpScale: 0.026, roughness: 0.82, envMapIntensity: 0.14 });
+    const mRoof = new THREE.MeshStandardMaterial({ color: new THREE.Color(pal.roof || '#c08250'), bumpMap: makeNoiseBumpTex(4, 'roof'), bumpScale: 0.065, roughness: 0.72, envMapIntensity: 0.20 });
+    const mGrass = new THREE.MeshStandardMaterial({ map: makeGrassTex(pal.lawn || '#6e8c45'), bumpMap: makeNoiseBumpTex(5, 'plaster'), bumpScale: 0.055, roughness: 0.96, envMapIntensity: 0.10 });
+    const mSand = new THREE.MeshStandardMaterial({ map: makePlasterTex('#ead8bc'), bumpMap: makeNoiseBumpTex(4, 'plaster'), bumpScale: 0.04, roughness: 0.84, envMapIntensity: 0.15 });
+    const mRedRug = new THREE.MeshStandardMaterial({ map: makeRugTex(pal.rug || '#9c422f'), bumpMap: makeNoiseBumpTex(5, 'fabric'), bumpScale: 0.038, roughness: 0.96, envMapIntensity: 0.10 });
+    const mSofa = new THREE.MeshStandardMaterial({ color: 0xe9d9c6, bumpMap: makeNoiseBumpTex(5, 'fabric'), bumpScale: 0.028, roughness: 0.88, envMapIntensity: 0.12 });
+    const mBed = new THREE.MeshStandardMaterial({ color: 0xf4eadf, bumpMap: makeNoiseBumpTex(5, 'fabric'), bumpScale: 0.022, roughness: 0.88, envMapIntensity: 0.12 });
+    const mThrow = new THREE.MeshStandardMaterial({ color: new THREE.Color(pal.accent || '#c49876'), bumpMap: makeNoiseBumpTex(5, 'fabric'), bumpScale: 0.032, roughness: 0.92, envMapIntensity: 0.10 });
+    const mPillow = new THREE.MeshStandardMaterial({ color: 0xfdf9f2, bumpMap: makeNoiseBumpTex(6, 'fabric'), bumpScale: 0.018, roughness: 0.82, envMapIntensity: 0.12 });
+    const mGlass = new THREE.MeshPhysicalMaterial
+      ? new THREE.MeshPhysicalMaterial({ color: 0xd9efff, transparent: true, opacity: 0.34, roughness: 0.05, metalness: 0.10, reflectivity: 0.95, clearcoat: 1.0, clearcoatRoughness: 0.05, envMapIntensity: 1.4 })
+      : new THREE.MeshStandardMaterial({ color: 0xd9efff, transparent: true, opacity: 0.30, roughness: 0.06, metalness: 0.16, envMapIntensity: 1.3 });
+    const mMetal = new THREE.MeshStandardMaterial({ color: 0x222328, roughness: 0.24, metalness: 0.82, envMapIntensity: 1.1 });
+    const mChrome = new THREE.MeshStandardMaterial({ color: 0xdce0e6, roughness: 0.12, metalness: 0.94, envMapIntensity: 1.35 });
     const lightCol = new THREE.Color(pal.light || '#ffcb7d');
     const mGlow = new THREE.MeshBasicMaterial({ color: lightCol });
-    const mWarmGlass = new THREE.MeshStandardMaterial({ color: 0xffe4b3, emissive: lightCol, emissiveIntensity: 0.88, roughness: 0.25 });
+    const mWarmGlass = new THREE.MeshStandardMaterial({ color: 0xffe0a8, emissive: lightCol, emissiveIntensity: 0.85, roughness: 0.16, metalness: 0.08, envMapIntensity: 0.8 });
+
+    const addAoPad = (x, y, z, rx = 1.6, rz = 1.6, opacity = 0.78) => {
+      const pad = new THREE.Mesh(
+        new THREE.PlaneGeometry(rx * 2, rz * 2),
+        new THREE.MeshBasicMaterial({ map: makeContactShadowTex(), transparent: true, opacity, depthWrite: false })
+      );
+      pad.rotation.x = -Math.PI / 2;
+      pad.position.set(x, y, z);
+      group.add(pad);
+    };
 
     const box = (w, h, d, mat, x, y, z, shadow = true) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -843,8 +965,19 @@
       box(0.12, 3.8, 0.10, mMetal, 7.13, 2.15, 3.9, false);
       box(0.12, 0.12, 3.9, mMetal, 7.13, 4.02, 3.9, false);
       box(0.12, 0.12, 3.9, mMetal, 7.13, 0.28, 3.9, false);
-      // 一楼主体木地板 + 前凸优美弧形白底座
+      // 一楼主体木地板 + 墙脚踢脚线 + 前凸优美弧形白底座
       box(13.9, 0.24, 8.7, mWood, -0.3, 0.12, -2.7);
+      box(14.1, 0.18, 0.08, mDarkWood, -0.3, 0.31, -6.90, false); // 后墙踢脚线
+      box(0.08, 0.18, 8.4, mDarkWood, -7.14, 0.31, -2.9, false);  // 左墙踢脚线
+      box(0.08, 0.18, 10.6, mDarkWood, 6.55, 0.31, -1.7, false);  // 右墙踢脚线
+      // 柔和自然窗帘（右前玻璃房内侧飘逸亚麻帘）
+      const mCurtain = new THREE.MeshStandardMaterial({ color: 0xfbf4ea, bumpMap: makeNoiseBumpTex(4, 'fabric'), bumpScale: 0.02, roughness: 0.88 });
+      for (let i = 0; i < 4; i++) {
+        const pleat = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 3.6, 10), mCurtain);
+        pleat.position.set(6.48, 2.15, 2.15 + i * 0.18); pleat.castShadow = true; group.add(pleat);
+      }
+      // 建筑外墙底缘真实接触阴影，消除悬浮模型感
+      addAoPad(-0.3, 0.075, -2.2, 7.6, 5.2, 0.55);
       const f1Arc = new THREE.Mesh(new THREE.CylinderGeometry(5.25, 5.45, 0.30, 36, 1, false, -Math.PI * 0.45, Math.PI * 0.9), mPlaster);
       f1Arc.position.set(-0.6, 0.15, 0.4); f1Arc.receiveShadow = true; group.add(f1Arc);
       if (feat.hasGlassRail !== false) {
@@ -915,17 +1048,29 @@
         const rugMat = rm.color ? new THREE.MeshStandardMaterial({ map: makeRugTex(rm.color), roughness: 0.92 }) : mRedRug;
         const rug = new THREE.Mesh(new THREE.CylinderGeometry(2.75, 2.75, 0.06, 32), rugMat);
         rug.position.set(-0.7, fy + 0.09, -0.15); rug.receiveShadow = true; group.add(rug);
-        // 弧形布艺大沙发 + 抱枕 + 胡桃木茶几 + 精致茶具 + 暖光电视柜
+        // 弧形布艺大沙发 + 抱枕 + 胡桃木茶几 + 精致茶具 + 暖光电视柜 + 悬浮大屏电视 + 墙面挂画
         box(3.5, 0.52, 1.15, mSofa, -0.9, fy + 0.32, -1.85);
         box(3.5, 0.92, 0.26, mSofa, -0.9, fy + 0.62, -2.32);
         [-2.0, -0.9, 0.2].forEach(px => box(0.45, 0.36, 0.18, mAccent, px, fy + 0.64, -2.05));
+        // 后墙装饰画（带细木框与暖色艺术画面，瞬间丰富客厅墙面层次）
+        box(1.56, 1.16, 0.08, mWarmWood, -0.9, fy + 2.05, -6.82, false);
+        const artPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.38, 0.98), new THREE.MeshStandardMaterial({ map: makeArtCanvasTex('abstract', '#faf5ee'), roughness: 0.45 }));
+        artPlane.position.set(-0.9, fy + 2.05, -6.77); group.add(artPlane);
         box(1.55, 0.34, 0.95, mDarkWood, -0.75, fy + 0.28, -0.05);
-        // 茶几小茶壶
-        const pot = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), mPlaster);
+        // 茶几小茶壶 + 双只情侣瓷杯 + 精装书
+        const pot = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), mPlaster);
         pot.position.set(-0.75, fy + 0.54, -0.05); group.add(pot);
-        // 暖光悬浮电视矮柜
+        [-1.15, -0.40].forEach(cx => {
+          const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.065, 0.13, 10), mPillow);
+          cup.position.set(cx, fy + 0.52, 0.12); group.add(cup);
+        });
+        box(0.42, 0.06, 0.30, mAccent, -0.32, fy + 0.48, -0.22);
+        // 暖光悬浮电视矮柜 + 4K 纤薄大屏电视
         box(2.55, 0.78, 0.52, mWarmWood, 1.85, fy + 0.45, 0.85);
         box(2.2, 0.06, 0.08, mGlow, 1.85, fy + 0.88, 0.85, false);
+        box(1.78, 1.02, 0.07, mMetal, 1.85, fy + 1.44, 0.82);
+        const tvScr = new THREE.Mesh(new THREE.PlaneGeometry(1.66, 0.90), new THREE.MeshStandardMaterial({ color: 0x1e293b, emissive: 0x60a5fa, emissiveIntensity: 0.22, roughness: 0.08, metalness: 0.5 }));
+        tvScr.position.set(1.85, fy + 1.44, 0.86); group.add(tvScr);
         const l1 = new THREE.PointLight(lightCol, 2.1 * glowBoost, 14);
         l1.position.set(-0.5, fy + 2.3, -0.2); group.add(l1);
       } else if (rm.type === 'bedroom') {
@@ -934,9 +1079,13 @@
         // 温暖全木饰面卧室盒体
         box(0.22, 2.65, 5.2, mWarmWood, bx > 0 ? bx - 3.3 : bx + 3.95, fy + 1.32, bz + 0.4);
         box(6.2, 2.6, 0.20, mWarmWood, bx + (bx > 0 ? -0.1 : 0.5), fy + 1.32, -6.85);
-        // 卧室暖光氛围灯带（嵌入床头板后，呈现图1同款暖金柔光！）
+        // 卧室暖光氛围灯带 + 床头柔光小挂画
         box(3.3, 0.12, 0.08, mGlow, bx, fy + 1.32, -6.68, false);
-        // 双人大床 + 折叠盖毯 + 3 个饱满软枕 + 床头柜 + 发光小台灯
+        box(1.12, 0.86, 0.07, mPlaster, bx, fy + 1.98, -6.70, false);
+        const bedArt = new THREE.Mesh(new THREE.PlaneGeometry(0.98, 0.72), new THREE.MeshStandardMaterial({ map: makeArtCanvasTex('heart', '#fffaf5'), roughness: 0.5 }));
+        bedArt.position.set(bx, fy + 1.98, -6.65); group.add(bedArt);
+        // 卧室床边柔软长毛地毯 + 双人大床 + 折叠盖毯 + 3 个饱满软枕 + 床头柜 + 发光小台灯
+        box(3.9, 0.05, 3.8, new THREE.MeshStandardMaterial({ map: makeFleeceRugTex('#f4ece0'), roughness: 0.94 }), bx, fy + 0.03, bz + 0.35, false);
         box(3.0, 0.52, 3.25, mBed, bx, fy + 0.28, bz);
         box(3.04, 0.18, 1.15, mThrow, bx, fy + 0.48, bz + 0.95);
         box(3.08, 1.08, 0.22, mWarmWood, bx, fy + 0.82, -6.42);
@@ -1054,7 +1203,19 @@
       const tr = makeGardenTree(th, treeStyle);
       tr.position.set(tx, ty, adjZ);
       group.add(tr);
+      addAoPad(tx, 0.072, adjZ, th * 0.36, th * 0.36, 0.65);
     }
+    // 庭院精致小花丛点缀（柔和奶油白/淡粉微缩花球，提升鲜活生活感）
+    const shrubColors = [0x6f994a, 0x82ab5a, 0xfbcfe8, 0xfef08a];
+    [[-6.7, 5.9, 0.36], [-6.1, 6.3, 0.28], [5.8, 7.2, 0.34], [6.4, 6.8, 0.26], [-3.6, 7.1, 0.30]].forEach(([fx, fz, fr], idx) => {
+      if (feat.hasPool && fx > -0.6 && fx < 6.0 && fz > 4.2 && fz < 8.1) return;
+      const bush = new THREE.Mesh(new THREE.IcosahedronGeometry(fr, 1), new THREE.MeshStandardMaterial({ color: shrubColors[idx % 2], roughness: 0.88 }));
+      bush.scale.set(1.2, 0.72, 1.15); bush.position.set(fx, fr * 0.55, fz); bush.castShadow = true; group.add(bush);
+      for (let b = 0; b < 3; b++) {
+        const flw = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), new THREE.MeshStandardMaterial({ color: shrubColors[2 + ((idx + b) % 2)], roughness: 0.6 }));
+        flw.position.set(fx + (b - 1) * 0.16, fr * 0.92, fz + (b % 2 ? 0.12 : -0.10)); group.add(flw);
+      }
+    });
 
     // 自然景石 + 花丛灌木（自动避开泳池）
     const rockMat = new THREE.MeshStandardMaterial({ color: 0x8e867c, roughness: 0.92 });
@@ -1107,8 +1268,8 @@
       }
     });
 
-    // 整体柔光顶补光（让整栋微缩别墅呈现摄影棚柔和通透感）
-    const topWarm = new THREE.PointLight(lightCol, 1.25 * glowBoost, 24);
+    // 整体柔光顶补光（适度补光保留立体明暗层次，不冲白）
+    const topWarm = new THREE.PointLight(lightCol, 0.72 * glowBoost, 22);
     topWarm.position.set(2.2, 6.8, 1.2); group.add(topWarm);
   }
 
@@ -1326,18 +1487,23 @@
     const W = 11.6, D = 9.8, H = 6.2;
     const xL = -W / 2, zB = -D / 2;
 
-    const mShell = new THREE.MeshStandardMaterial({ color: 0xf6f1e9, roughness: 0.72 });
+    const mShell = new THREE.MeshStandardMaterial({ map: makePlasterTex('#f2ebe0'), bumpMap: makeNoiseBumpTex(3, 'plaster'), bumpScale: 0.028, roughness: 0.78, envMapIntensity: 0.20 });
     const mFloor = new THREE.MeshStandardMaterial({
       map: fl.material === 'wood' ? makeWoodFloorTex(fl.color || '#d8c3a5') : makeTileFloorTex(fl.color || '#dfd6c8'),
-      roughness: fl.material === 'wood' ? 0.45 : 0.38,
+      bumpMap: makeNoiseBumpTex(3, fl.material === 'wood' ? 'wood' : 'plaster'),
+      bumpScale: fl.material === 'wood' ? 0.032 : 0.016,
+      roughness: fl.material === 'wood' ? 0.44 : 0.30,
+      metalness: fl.material === 'wood' ? 0.04 : 0.06,
+      envMapIntensity: fl.material === 'wood' ? 0.30 : 0.42,
     });
     const mobileItem = items.find(i => i.type === 'hanging_mobile');
     const mobileNormX = mobileItem ? (mobileItem.x - xL) / W : 0.56;
     const mBackWall = new THREE.MeshStandardMaterial({
       map: makeIndoorBackWallTex(wbCfg.color || '#e5dccd', wbCfg.wallLightEffect || 'warm_wash', mobileNormX),
-      roughness: 0.72,
+      bumpMap: makeNoiseBumpTex(3, 'plaster'), bumpScale: 0.024,
+      roughness: 0.76, envMapIntensity: 0.18,
     });
-    const mLeftWall = new THREE.MeshStandardMaterial({ color: new THREE.Color(wl.color || '#e3dacb'), roughness: 0.74 });
+    const mLeftWall = new THREE.MeshStandardMaterial({ map: makePlasterTex(wl.color || '#e3dacb'), bumpMap: makeNoiseBumpTex(3, 'plaster'), bumpScale: 0.026, roughness: 0.78, envMapIntensity: 0.18 });
     const mMolding = new THREE.MeshStandardMaterial({ color: 0xfbf8f3, roughness: 0.58 });
     const mGlow = new THREE.MeshBasicMaterial({ color: 0xfff3d4 });
     const mMetal = new THREE.MeshStandardMaterial({ color: 0x26262a, roughness: 0.32, metalness: 0.72 });
@@ -1643,7 +1809,7 @@
     }
   }
 
-  // ==================== 3D 选中脚下发光光圈 ====================
+  // ==================== 3D 选中脚下发光光圈 + 顶部金色 Z 轴升降拖拽手柄 + 地面垂直投影线 ====================
   function ensureSelectionRing() {
     if (gfx.selRing || !gfx.scene) return;
     const g = new THREE.Group();
@@ -1653,15 +1819,85 @@
     outer.rotation.x = Math.PI / 2;
     g.add(inner, outer); g.position.y = 0.14; g.visible = false;
     gfx.scene.add(g); gfx.selRing = g;
+
+    // 3D 金色竖向双头升降手柄（在舞台上直接按住上下拖即可自由调节物品 Z 高度！）
+    const hG = new THREE.Group();
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 0.55, roughness: 0.25, metalness: 0.4 });
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.95, 12), goldMat);
+    shaft.userData.isLiftHandle = true;
+    const coneUp = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.46, 14), goldMat);
+    coneUp.position.y = 0.62; coneUp.userData.isLiftHandle = true;
+    const coneDn = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.46, 14), goldMat);
+    coneDn.rotation.x = Math.PI; coneDn.position.y = -0.62; coneDn.userData.isLiftHandle = true;
+    // 扩大手机端触摸热区的透明碰撞球
+    const hitOrb = new THREE.Mesh(new THREE.SphereGeometry(0.82, 12, 10), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+    hitOrb.userData.isLiftHandle = true;
+    hG.add(shaft, coneUp, coneDn, hitOrb);
+    hG.userData.isLiftHandle = true;
+    hG.visible = false;
+    gfx.scene.add(hG); gfx.selLiftHandle = hG;
+
+    // 悬浮时的地面落点虚线/铅垂柱 + 投影圆点，让用户一眼看清三维高度与投影落点
+    const plumb = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.026, 0.026, 1, 8),
+      new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.72 })
+    );
+    plumb.visible = false;
+    gfx.scene.add(plumb); gfx.selPlumbLine = plumb;
+
+    const gDot = new THREE.Mesh(
+      new THREE.RingGeometry(0.24, 0.48, 24),
+      new THREE.MeshBasicMaterial({ color: 0xfbbf24, side: THREE.DoubleSide, transparent: true, opacity: 0.78 })
+    );
+    gDot.rotation.x = -Math.PI / 2; gDot.position.y = 0.09; gDot.visible = false;
+    gfx.scene.add(gDot); gfx.selGroundDot = gDot;
   }
 
   function updateSelectionRing() {
     if (!gfx.selRing) return;
-    if (!editMode || !selectedId) { gfx.selRing.visible = false; return; }
+    if (!editMode || !selectedId) {
+      gfx.selRing.visible = false;
+      if (gfx.selLiftHandle) gfx.selLiftHandle.visible = false;
+      if (gfx.selPlumbLine) gfx.selPlumbLine.visible = false;
+      if (gfx.selGroundDot) gfx.selGroundDot.visible = false;
+      return;
+    }
     const mesh = gfx.itemMeshes.get(selectedId);
-    if (!mesh) { gfx.selRing.visible = false; return; }
+    if (!mesh) {
+      gfx.selRing.visible = false;
+      if (gfx.selLiftHandle) gfx.selLiftHandle.visible = false;
+      if (gfx.selPlumbLine) gfx.selPlumbLine.visible = false;
+      if (gfx.selGroundDot) gfx.selGroundDot.visible = false;
+      return;
+    }
+    const it = getRoom().items.find(x => x.id === selectedId);
+    const curY = it ? (it.y || 0) : (mesh.position.y || 0);
     gfx.selRing.visible = true;
-    gfx.selRing.position.set(mesh.position.x, (mesh.position.y || 0) + 0.14, mesh.position.z);
+    gfx.selRing.position.set(mesh.position.x, curY + 0.14, mesh.position.z);
+
+    // 根据物品实际包围盒高度把金色 Z 轴升降手柄放到头顶上方清晰位置
+    let topH = 2.4;
+    try {
+      const bb = new THREE.Box3().setFromObject(mesh);
+      if (isFinite(bb.max.y) && bb.max.y > curY + 0.3) topH = Math.min(4.8, Math.max(1.5, bb.max.y - curY + 0.85));
+    } catch {}
+    if (gfx.selLiftHandle) {
+      gfx.selLiftHandle.visible = true;
+      gfx.selLiftHandle.position.set(mesh.position.x, curY + topH, mesh.position.z);
+    }
+    // 当物品离地抬高（curY > 0.06）时显示金色铅垂线和地面投影环，空间位置感拉满！
+    const showPlumb = curY > 0.06;
+    if (gfx.selPlumbLine) {
+      gfx.selPlumbLine.visible = showPlumb;
+      if (showPlumb) {
+        gfx.selPlumbLine.scale.set(1, curY, 1);
+        gfx.selPlumbLine.position.set(mesh.position.x, curY / 2, mesh.position.z);
+      }
+    }
+    if (gfx.selGroundDot) {
+      gfx.selGroundDot.visible = showPlumb;
+      if (showPlumb) gfx.selGroundDot.position.set(mesh.position.x, 0.09, mesh.position.z);
+    }
   }
 
   // ==================== 摆件构建 ====================
@@ -1768,6 +2004,13 @@
       obj.rotation.y = it.rotY || 0;
       obj.scale.set(sc, sc, sc);
       obj.userData.itemId = it.id;
+      // 每个 3D 摆件脚下自动贴合一层柔和接触阴影（Contact AO），告别“悬浮感”！
+      const ao = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.85, 1.85),
+        new THREE.MeshBasicMaterial({ map: makeContactShadowTex(), transparent: true, opacity: 0.72, depthWrite: false })
+      );
+      ao.rotation.x = -Math.PI / 2; ao.position.y = 0.03; ao.userData.isAo = true;
+      obj.add(ao);
       gfx.itemGroup.add(obj);
       gfx.itemMeshes.set(it.id, obj);
     });
@@ -1828,6 +2071,9 @@
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(42, w / h, 0.2, 140);
+    // 摄影棚真实环境反射贴图（让玻璃栏杆、泳池水面、金属拉丝与陶瓷呈现真实高光倒影）
+    const envTex = makeStudioEnvMap(renderer);
+    if (envTex) { scene.environment = envTex; gfx.envTex = envTex; }
 
     // 摄影棚三点柔光：暖象牙半球漫反射 + 柔和主日光 + 冷蓝背轮廓补光
     const hemiLight = new THREE.HemisphereLight(0xfffbf2, 0xd9c2a6, 0.92);
@@ -1884,6 +2130,9 @@
         gfx.selRing.scale.set(pulse, 1, pulse);
         gfx.selRing.rotation.y = t * 1.2;
       }
+      if (gfx.selLiftHandle && gfx.selLiftHandle.visible) {
+        gfx.selLiftHandle.rotation.y = t * 1.6;
+      }
       renderer.render(scene, camera);
     };
     animate();
@@ -1910,10 +2159,18 @@
     const pickItemAt = e => {
       gfx.raycaster.setFromCamera(pointerToNdc(e), gfx.camera);
       const hits = gfx.raycaster.intersectObjects(gfx.itemGroup.children, true);
-      if (!hits.length) return null;
-      let cur = hits[0].object;
-      while (cur && !cur.userData.itemId) cur = cur.parent;
-      return cur ? cur.userData.itemId : null;
+      for (const h of hits) {
+        if (h.object?.userData?.isAo) continue;
+        let cur = h.object;
+        while (cur && !cur.userData.itemId) cur = cur.parent;
+        if (cur) return cur.userData.itemId;
+      }
+      return null;
+    };
+    const hitLiftHandleAt = e => {
+      if (!gfx.selLiftHandle || !gfx.selLiftHandle.visible || !selectedId) return false;
+      gfx.raycaster.setFromCamera(pointerToNdc(e), gfx.camera);
+      return gfx.raycaster.intersectObject(gfx.selLiftHandle, true).length > 0;
     };
 
     canvas.addEventListener('pointerdown', e => {
@@ -1925,13 +2182,26 @@
       }
       lastX = e.clientX; lastY = e.clientY;
       if (editMode && !document.querySelector('.free-home-card.grand-landscape')) {
+        // 优先检测是否按住了头顶的金色 3D 升降手柄 → 直接进入上下 Z 轴高度拖拽！
+        if (hitLiftHandleAt(e)) {
+          const hitIt = getRoom().items.find(x => x.id === selectedId);
+          if (hitIt) {
+            dragPreRooms = cloneRoomsSnapshot();
+            dragStartPos = { x: hitIt.x || 0, y: hitIt.y || 0, z: hitIt.z || 0 };
+            dragItemName = hitIt.name || '摆件';
+            dragItemId = selectedId; mode = 'drag_height';
+            updateSelectionRing(); renderEditDock(); return;
+          }
+        }
         const hitId = pickItemAt(e);
         if (hitId) {
           const hitIt = getRoom().items.find(x => x.id === hitId);
           dragPreRooms = cloneRoomsSnapshot();
-          dragStartPos = hitIt ? { x: hitIt.x, z: hitIt.z } : null;
+          dragStartPos = hitIt ? { x: hitIt.x || 0, y: hitIt.y || 0, z: hitIt.z || 0 } : null;
           dragItemName = hitIt?.name || '摆件';
-          selectedId = hitId; dragItemId = hitId; mode = 'drag_item'; updateSelectionRing(); renderEditDock(); return;
+          selectedId = hitId; dragItemId = hitId;
+          mode = dragAxisMode === 'vertical' ? 'drag_height' : 'drag_item';
+          updateSelectionRing(); renderEditDock(); return;
         }
       }
       mode = 'orbit';
@@ -1948,6 +2218,17 @@
       }
       const rawDx = e.clientX - lastX, rawDy = e.clientY - lastY;
       lastX = e.clientX; lastY = e.clientY;
+      if (mode === 'drag_height' && dragItemId) {
+        const room = getRoom(), it = room.items.find(x => x.id === dragItemId), mesh = gfx.itemMeshes.get(dragItemId);
+        if (it && mesh) {
+          const sens = Math.max(0.014, gfx.radius * 0.0014);
+          it.y = Math.max(0, Math.min(MAX_ITEM_HEIGHT, +((it.y || 0) - rawDy * sens).toFixed(2)));
+          mesh.position.y = it.y;
+          updateSelectionRing();
+          syncHeightDockUI(it);
+        }
+        return;
+      }
       if (mode === 'drag_item' && dragItemId) {
         const room = getRoom(), it = room.items.find(x => x.id === dragItemId), mesh = gfx.itemMeshes.get(dragItemId);
         if (it && mesh) {
@@ -1974,12 +2255,16 @@
 
     const onUp = e => {
       pointers.delete(e.pointerId);
-      if (mode === 'drag_item' && dragItemId) {
+      if ((mode === 'drag_item' || mode === 'drag_height') && dragItemId) {
         const curIt = getRoom().items.find(x => x.id === dragItemId);
-        const moved = curIt && dragStartPos && (Math.abs((curIt.x || 0) - (dragStartPos.x || 0)) > 0.04 || Math.abs((curIt.z || 0) - (dragStartPos.z || 0)) > 0.04);
-        if (moved && dragPreRooms) pushUndo(`移动「${dragItemName}」`, dragPreRooms);
+        const moved = curIt && dragStartPos && (
+          Math.abs((curIt.x || 0) - (dragStartPos.x || 0)) > 0.04 ||
+          Math.abs((curIt.y || 0) - (dragStartPos.y || 0)) > 0.04 ||
+          Math.abs((curIt.z || 0) - (dragStartPos.z || 0)) > 0.04
+        );
+        if (moved && dragPreRooms) pushUndo(`${mode === 'drag_height' ? '调高' : '移动'}「${dragItemName}」`, dragPreRooms);
         dragPreRooms = null; dragStartPos = null;
-        if (moved) syncHome();
+        if (moved) { syncHome(); renderEditDock(); }
       }
       if (pointers.size === 0) { mode = 'none'; dragItemId = null; }
     };
@@ -2076,10 +2361,11 @@
       };
       pushUndo(`放入「${item.name}」`);
       room.items.push(item);
+      selectedId = item.id; editMode = true;
       addLog(`🖼️ ${who} 放入了【${item.name}】`);
       syncHome(); rebuildScene(true); renderHome();
       bridge()?.hearts(10, ['🧊', '🖼️', '💕']);
-      bridge()?.toast(`✨ 【${item.name}】已放进 3D 别墅，绝不变形！`);
+      bridge()?.toast(`✨ 【${item.name}】已放进小屋并选中！可拖水平平面或上下 Z 轴高度`);
     } catch { bridge()?.toast('生成失败，请重试'); }
   }
 
@@ -2107,11 +2393,13 @@
       const parts = JSON.parse(m[0]);
       const room = getRoom(), who = bridge() ? bridge().getMyName() : '企鹅';
       pushUndo(`AI造3D「${prompt.slice(0, 12)}」`);
-      room.items.push({ id: uid('ai3d_'), kind: 'ai3d', name: prompt.slice(0, 16), parts: parts.slice(0, 18), x: +(Math.random() * 5 - 2.5).toFixed(2), y: 0, z: +(3.8 + Math.random() * 2.5).toFixed(2), scale: 1, rotY: 0 });
+      const aiItem = { id: uid('ai3d_'), kind: 'ai3d', name: prompt.slice(0, 16), parts: parts.slice(0, 18), x: +(Math.random() * 5 - 2.5).toFixed(2), y: 0, z: +(3.8 + Math.random() * 2.5).toFixed(2), scale: 1, rotY: 0 };
+      room.items.push(aiItem);
+      selectedId = aiItem.id; editMode = true;
       addLog(`✨ ${who} 捏出了软萌 3D【${prompt.slice(0, 14)}】`);
       syncHome(); rebuildScene(true); renderHome();
       bridge()?.hearts(10, ['✨', '🌸', '💕']);
-      bridge()?.toast(`✨ 超萌 3D【${prompt.slice(0, 14)}】已放进庭院！`);
+      bridge()?.toast(`✨ 超萌 3D【${prompt.slice(0, 14)}】已放进小屋并选中，支持 3 轴自由摆位！`);
     } catch (err) {
       refundHomeAiQuota(); bridge()?.toast('⚠️ 造物失败（已退还次数）：' + err.message);
     } finally { isGenerating = false; setAiBusyUI(false); }
@@ -2121,7 +2409,9 @@
     const text = String(rawText || '').trim(); if (!text) return;
     const room = getRoom(), who = bridge() ? bridge().getMyName() : '企鹅';
     pushUndo(`放入灯牌「${text.slice(0, 10)}」`);
-    room.items.push({ id: uid('sg_'), kind: 'sign3d', name: text.slice(0, 14), text: text.slice(0, 16), textStyle: style, x: 0, y: 0, z: 6.2, scale: 1, rotY: 0 });
+    const sg = { id: uid('sg_'), kind: 'sign3d', name: text.slice(0, 14), text: text.slice(0, 16), textStyle: style, x: 0, y: 0, z: 6.2, scale: 1, rotY: 0 };
+    room.items.push(sg);
+    selectedId = sg.id; editMode = true;
     addLog(`✍️ ${who} 摆上了 3D 灯牌「${text.slice(0, 14)}」`);
     syncHome(); rebuildScene(true); renderHome();
   }
@@ -2131,15 +2421,31 @@
     if ($('homeAiStatus')) { $('homeAiStatus').style.display = busy ? 'block' : 'none'; $('homeAiStatus').textContent = tip; }
   }
 
+  function syncHeightDockUI(it) {
+    const h = it ? +(it.y || 0) : 0;
+    if ($('editDockZVal')) $('editDockZVal').textContent = `${h.toFixed(1)}m`;
+    if ($('rng3dHeight')) $('rng3dHeight').value = String(h);
+    if ($('btn3dFloor') && it) $('btn3dFloor').textContent = h > 1.5 ? '⬇1楼' : '⬆2楼';
+  }
+
   function renderEditDock() {
     const dock = $('homeEditDock'); if (!dock) return;
     const isImm = !!document.querySelector('.free-home-card.grand-landscape, .free-home-card.grand-fullscreen');
     if (!editMode || isImm) { dock.style.display = 'none'; updateSelectionRing(); return; }
     dock.style.display = 'flex';
     const room = getRoom(), it = room.items.find(x => x.id === selectedId);
-    if ($('editDockTitle')) $('editDockTitle').textContent = it ? `🔵 选中：${it.name}` : '点中 3D 物品（脚下亮圈可拖）';
-    ['btn3dFloor', 'btn3dSmaller', 'btn3dBigger', 'btn3dRot', 'btn3dDel'].forEach(id => { if ($(id)) $(id).disabled = !it; });
-    if ($('btn3dFloor') && it) $('btn3dFloor').textContent = (it.y || 0) > 1.5 ? '⬇1楼' : '⬆2楼';
+    if ($('editDockTitle')) {
+      $('editDockTitle').textContent = it ? `🔵 ${it.name}` : '点中 3D 物品（可移平面/拖金箭调Z轴）';
+    }
+    const axBtn = $('btn3dAxisMode');
+    if (axBtn) {
+      axBtn.textContent = dragAxisMode === 'vertical' ? '↕Z高度' : '↔平面';
+      axBtn.classList.toggle('z-mode', dragAxisMode === 'vertical');
+    }
+    ['btn3dFloor', 'btn3dSmaller', 'btn3dBigger', 'btn3dRot', 'btn3dDel', 'btn3dZDown', 'btn3dZUp', 'rng3dHeight'].forEach(id => {
+      if ($(id)) $(id).disabled = !it;
+    });
+    syncHeightDockUI(it);
     updateSelectionRing();
   }
 
@@ -2259,6 +2565,39 @@
       pushUndo(`${label}「${it.name}」`);
       fn(it, room); syncHome(); rebuildScene(true); renderEditDock();
     };
+    $('btn3dAxisMode')?.addEventListener('click', () => {
+      dragAxisMode = dragAxisMode === 'plane' ? 'vertical' : 'plane';
+      renderEditDock();
+      bridge()?.toast(dragAxisMode === 'vertical' ? '↕ 已切换为上下 Z 轴拖动：按住物品上下拖即可自由升降高度！' : '↔ 已切回水平平面拖动（也可直接拖物品头顶金色箭头调高度）');
+    });
+    $('btn3dZDown')?.addEventListener('click', () => modifySel('降低高度', it => {
+      it.y = Math.max(0, +((it.y || 0) - 0.35).toFixed(2));
+    }));
+    $('btn3dZUp')?.addEventListener('click', () => modifySel('升高高度', it => {
+      it.y = Math.min(MAX_ITEM_HEIGHT, +((it.y || 0) + 0.35).toFixed(2));
+    }));
+    let heightSliderPreRooms = null;
+    $('rng3dHeight')?.addEventListener('pointerdown', () => {
+      if (selectedId) heightSliderPreRooms = cloneRoomsSnapshot();
+    });
+    $('rng3dHeight')?.addEventListener('input', e => {
+      const room = getRoom(), it = room.items.find(x => x.id === selectedId), mesh = gfx.itemMeshes.get(selectedId);
+      if (!it || !mesh) return;
+      if (!heightSliderPreRooms) heightSliderPreRooms = cloneRoomsSnapshot();
+      it.y = Math.max(0, Math.min(MAX_ITEM_HEIGHT, +Number(e.target.value).toFixed(2)));
+      mesh.position.y = it.y;
+      syncHeightDockUI(it);
+      updateSelectionRing();
+    });
+    $('rng3dHeight')?.addEventListener('change', () => {
+      const room = getRoom(), it = room.items.find(x => x.id === selectedId);
+      if (!it) { heightSliderPreRooms = null; return; }
+      if (heightSliderPreRooms) {
+        pushUndo(`调高「${it.name}」`, heightSliderPreRooms);
+        heightSliderPreRooms = null;
+      }
+      syncHome(); renderEditDock();
+    });
     $('btn3dFloor')?.addEventListener('click', () => modifySel('换楼层', it => {
       if ((it.y || 0) > 1.5) { it.y = 0; it.z = Math.max(3.5, it.z || 4.8); }
       else { it.y = 3.4; it.x = Math.max(-4.5, Math.min(4.5, it.x || 0)); it.z = Math.max(-4.5, Math.min(2.2, it.z || -1.2)); }
