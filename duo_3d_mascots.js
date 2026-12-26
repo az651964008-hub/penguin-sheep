@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  // ==================== 🐧🐑 治愈Q萌软糯风 3D 小企鹅 & 3D 小绵羊工厂（参考图2画风 + 成长升级系统） ====================
+  // ==================== 🐧🐑 治愈Q萌软糯风 3D 企鹅 & 3D 小羊工厂（参考图2画风 + 成长升级系统） ====================
   // 成长等级：从小奶团一步步长大，并解锁小皇冠、天使小光环、梦幻翅膀！
   const GROWTH_LEVELS = [
     { lv: 1, name: '小奶团',   need: 0,   scale: 0.68, badge: '🍼 Lv.1 小奶团' },
@@ -71,7 +71,7 @@
     }
   }
 
-  // ==================== 🐑 图 2 同款超软糯治愈 3D 小绵羊 ====================
+  // ==================== 🐑 图 2 同款超软糯治愈 3D 小羊 ====================
   function buildChibi3DSheep(growthLv = 1) {
     const g = new THREE.Group();
     const matCloud = new THREE.MeshStandardMaterial({ color: 0xfffdfb, roughness: 0.82 });
@@ -140,7 +140,7 @@
     return g;
   }
 
-  // ==================== 🐧 同画风超软糯治愈 3D 小企鹅 ====================
+  // ==================== 🐧 同画风超软糯治愈 3D 企鹅 ====================
   function buildChibi3DPenguin(growthLv = 1) {
     const g = new THREE.Group();
     const matBlue = new THREE.MeshStandardMaterial({ color: 0x4b74a8, roughness: 0.42 });

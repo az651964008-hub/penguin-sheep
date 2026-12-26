@@ -380,7 +380,7 @@
     const daysToNext = cycle - dayInCycle + 1;
     const ovulDay = Math.max(dur + 2, cycle - 14);
     let phase = `周期第 ${dayInCycle} 天`, badge = `距下次 ${daysToNext} 天`, care = '今天状态平稳，记得多喝温水~';
-    if (dayInCycle <= dur) { phase = `经期第 ${dayInCycle} 天`; badge = '🩸 经期特护'; care = '经期注意保暖少吃冰饮，小企鹅快递红糖姜茶 🤗'; }
+    if (dayInCycle <= dur) { phase = `经期第 ${dayInCycle} 天`; badge = '🩸 经期特护'; care = '经期注意保暖少吃冰饮，企鹅快递红糖姜茶 🤗'; }
     else if (daysToNext <= 3) { phase = `预计 ${daysToNext} 天后到来`; badge = '⚠️ 临近提醒'; care = `还有 ${daysToNext} 天预计进入经期，提前备好暖宝宝和甜食 💕`; }
     else if (Math.abs(dayInCycle - ovulDay) <= 2) { phase = '排卵窗口期'; badge = '🌸 排卵期'; care = '保持好心情和规律作息~'; }
     const nextD = new Date(todayMs + daysToNext * 86400000);
@@ -469,22 +469,9 @@
     }));
   }
 
-  // ==================== 自定义头像（防重复重建 DOM 引起抽搐） ====================
+  // ==================== 头像固定展示 3D 企鹅与小羊（已取消换头像功能） ====================
   function renderAvatarDecorations() {
-    const b = bridge(); if (!b) return;
-    const role = b.getRole(), ptRole = role === 'A' ? 'B' : 'A';
-    const usePhoto = !!data.avatars.usePhoto;
-    if ($('btnToggleAvatarMode')) $('btnToggleAvatarMode').textContent = usePhoto ? '🐧 切企鹅小羊' : '🖼️ 切照片头像';
-    const apply = (hostId, imgData, isSheep) => {
-      const h = $(hostId);
-      if (h && usePhoto && imgData) {
-        const key = `photo_${isSheep ? 's' : 'p'}_${imgData.length}_${imgData.slice(-16)}`;
-        if (h.dataset.avatarKey === key) return;
-        h.dataset.avatarKey = key;
-        h.innerHTML = `<div class="photo-duo-avatar ${isSheep ? 'sheep' : 'penguin'}"><span class="pda-badge">${isSheep ? '🐑' : '🐧'}</span><img src="${imgData}" alt="头像"/></div>`;
-      }
-    };
-    if (usePhoto) { apply('coupleMyAvatar', data.avatars[role], role === 'B'); apply('couplePartnerAvatar', data.avatars[ptRole], ptRole === 'B'); }
+    if (data.avatars) data.avatars.usePhoto = false;
   }
 
   // ==================== 今天吃什么（支持双人拍板投票） ====================
@@ -591,7 +578,7 @@
         data.pendingFoodVote = {
           id: 'fv_' + Date.now().toString(36),
           food: picked,
-          by: b ? b.getMyName() : '小企鹅',
+          by: b ? b.getMyName() : '企鹅',
           role: b ? b.getRole() : 'A',
           status: 'pending',
         };
@@ -773,7 +760,7 @@
       if (bridge()) bridge().toast('🌸 私密手账已更新并同步');
     });
     $('btnPeriodCarePoke')?.addEventListener('click', () => {
-      if (bridge()) { bridge().hearts(12, ['🫖', '🤗', '💕', '🐑']); bridge().publish('poke', { text: '递上一杯热乎乎的红糖姜茶，抱紧小绵羊 🫖🤗' }); bridge().toast('🫖 已送出暖心关怀！'); }
+      if (bridge()) { bridge().hearts(12, ['🫖', '🤗', '💕', '🐑']); bridge().publish('poke', { text: '递上一杯热乎乎的红糖姜茶，抱紧小羊 🫖🤗' }); bridge().toast('🫖 已送出暖心关怀！'); }
       closeSec();
     });
 
@@ -785,21 +772,8 @@
       } else if (bridge()) bridge().toast('请填写名称和日期哦~');
     });
 
-    // 头像
-    $('inpMyAvatarFile')?.addEventListener('change', async e => {
-      const file = e.target.files?.[0]; e.target.value = ''; if (!file) return;
-      try {
-        const b64 = await compressImageFile(file, 160, 0.76, true);
-        const role = bridge() ? bridge().getRole() : 'A';
-        data.avatars[role] = b64; data.avatars.usePhoto = true; save();
-        renderAvatarDecorations(); emit('avatar_update', { role, img: b64 });
-        if (bridge()) bridge().toast('🖼️ 头像已同步给 TA！');
-      } catch { if (bridge()) bridge().toast('图片处理失败，请重试'); }
-    });
-    $('btnToggleAvatarMode')?.addEventListener('click', () => {
-      data.avatars.usePhoto = !data.avatars.usePhoto; save();
-      bridge()?.rerenderCouple(); renderAvatarDecorations();
-    });
+    // 已取消换头像功能，首页始终保持 3D 企鹅与小羊形象
+    if (data.avatars?.usePhoto) { data.avatars.usePhoto = false; save(); }
 
     // 吃什么转盘
     $('btnSpinFood')?.addEventListener('click', spinFoodWheel);
@@ -830,7 +804,7 @@
             caption: caption || '记录这一刻的我们 💕',
             city: brief.city,
             weather: `${brief.icon || ''} ${brief.temp}° ${brief.text}`,
-            by: b ? b.getMyName() : '小企鹅',
+            by: b ? b.getMyName() : '企鹅',
             role: b ? b.getRole() : 'A',
             date: new Date().toISOString().slice(0, 10),
             ts: Date.now(),

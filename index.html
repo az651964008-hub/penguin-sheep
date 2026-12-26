@@ -11,8 +11,8 @@
   <title>企鹅与小羊 · 双城情侣小屋</title>
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="icon-512.png" />
-  <link rel="manifest" href="manifest.json?v=16" />
-  <link rel="stylesheet" href="style.css?v=16" />
+  <link rel="manifest" href="manifest.json?v=17" />
+  <link rel="stylesheet" href="style.css?v=17" />
 </head>
 <body class="theme-clear-day">
   <div class="bg-canvas" id="bgCanvas">
@@ -75,7 +75,7 @@
           <div class="dual-duo-stage">
             <div class="db-side">
               <div class="db-svg" id="coupleMyAvatar"></div>
-              <div class="db-name" id="coupleMyName">小企鹅</div>
+              <div class="db-name" id="coupleMyName">企鹅</div>
               <button type="button" class="wx-status-pill mine" id="btnOpenMyStatus">
                 <span id="myWxStatusBadge">😊 美滋滋</span>
                 <i class="wx-plus">+状态</i>
@@ -91,7 +91,7 @@
 
             <div class="db-side partner-offline" id="partnerHeroSide">
               <div class="db-svg" id="couplePartnerAvatar"></div>
-              <div class="db-name" id="couplePartnerName">小绵羊</div>
+              <div class="db-name" id="couplePartnerName">小羊</div>
               <span class="partner-offline-tag" id="partnerOfflineTag">等待 TA 加入</span>
               <button type="button" class="wx-status-pill partner" id="btnLikePartnerStatus" title="点赞 TA 的状态">
                 <span id="partnerWxStatusBadge">☁️ 等TA设状态</span>
@@ -112,11 +112,6 @@
           </div>
 
           <div class="avatar-action-bar">
-            <label class="avatar-mini-btn">
-              📷 换我的头像
-              <input type="file" id="inpMyAvatarFile" accept="image/*" hidden />
-            </label>
-            <button type="button" class="avatar-mini-btn" id="btnToggleAvatarMode">🖼️ 切照片头像</button>
             <button type="button" class="avatar-mini-btn" id="btnQuickSetStatus">✨ 设微信状态</button>
           </div>
         </div>
@@ -217,7 +212,7 @@
         </div>
 
         <footer class="app-footer">
-          🐧 企鹅与小羊 🐑 · 双城情侣小屋 V16<br/>
+          🐧 企鹅与小羊 🐑 · 双城情侣小屋 V17<br/>
           <button type="button" class="footer-secret-link" id="btnFooterSecretPeriod">· 小羊私密手账 ·</button>
           <button type="button" class="footer-secret-link" id="btnForceUpdate">· 🔄 检查更新 ·</button>
         </footer>
@@ -392,7 +387,7 @@
         <!-- 快捷提问胶囊（默认折叠不占聊天空间，点「💡 灵感」按需弹出） -->
         <div class="ai-quick-bar collapsible" id="aiQuickBar">
           <button type="button" data-prompt="结合我们俩现在各自的城市天气、此刻微信状态和恋爱记忆，写一段走心又可爱的关心消息给我发给TA~">💌 帮我写关心话术</button>
-          <button type="button" data-prompt="小羊现在有点疲惫或不开心，结合我们的恋爱档案，教小企鹅怎么哄她最有效（给出3句直接能发的语音/文字）">🫂 高情商哄人军师</button>
+          <button type="button" data-prompt="小羊现在有点疲惫或不开心，结合我们的恋爱档案，教企鹅怎么哄她最有效（给出3句直接能发的语音/文字）">🫂 高情商哄人军师</button>
           <button type="button" data-prompt="结合今天两地天气、晚霞/彩虹/潮汐奇观分数和我们的口味，策划一个浪漫约会或异地云约会方案">🌇 奇观约会策划</button>
           <button type="button" data-prompt="帮我把微信状态改成「忙碌搬砖」，备注八点下班，然后给TA贴个便利贴说晚上记得早点睡">⚡ 帮我操作网页</button>
         </div>
@@ -844,8 +839,8 @@
       <div class="form-group">
         <label>💕 共同记忆本（双方自动同步，写得越细小管家越懂你们）</label>
         <textarea id="inpAiSharedMemory" rows="6" placeholder="例如：
-- 小企鹅：喜欢喝冰美式，闷骚但很宠人
-- 小绵羊：爱吃甜品和火锅，不开心时吃顿好吃的+抱抱就好
+- 企鹅：喜欢喝冰美式，闷骚但很宠人
+- 小羊：爱吃甜品和火锅，不开心时吃顿好吃的+抱抱就好
 - 我们的共同回忆：最喜欢一起看海边日落和吃夜宵..."></textarea>
       </div>
 
@@ -931,7 +926,7 @@
         <button type="button" class="icon-btn" id="btnCloseCoupleSetup" aria-label="关闭">✕</button>
       </div>
       <div class="couple-care-tip" style="margin-bottom:12px">
-        💡 <b>两步配对（重要）</b>：两人填<b>同一个暗号</b>，且必须<b>一人选🐧小企鹅、另一人选🐑小绵羊</b>；最简单的方法是设好后直接点最下方「🔗 复制专属邀请链接」发给 TA，对方点开就自动配好！
+        💡 <b>两步配对（重要）</b>：两人填<b>同一个暗号</b>，且必须<b>一人选🐧企鹅、另一人选🐑小羊</b>；最简单的方法是设好后直接点最下方「🔗 复制专属邀请链接」发给 TA，对方点开就自动配好！
       </div>
       <div class="form-group">
         <label>情侣专属暗号（例如：0120，两人填一样）</label>
@@ -943,13 +938,13 @@
       <div class="form-group">
         <label>选择你的角色</label>
         <div class="role-switch" id="roleSwitch">
-          <button type="button" class="active" data-role="A">🐧 男生 · 小企鹅</button>
-          <button type="button" data-role="B">🐑 女生 · 小绵羊</button>
+          <button type="button" class="active" data-role="A">🐧 男生 · 企鹅</button>
+          <button type="button" data-role="B">🐑 女生 · 小羊</button>
         </div>
       </div>
       <div class="form-row-2">
-        <div class="form-group"><label>我的昵称</label><input type="text" id="inpMyName" maxlength="12" placeholder="小企鹅" /></div>
-        <div class="form-group"><label>TA 的昵称</label><input type="text" id="inpPartnerName" maxlength="12" placeholder="小绵羊" /></div>
+        <div class="form-group"><label>我的昵称</label><input type="text" id="inpMyName" maxlength="12" placeholder="企鹅" /></div>
+        <div class="form-group"><label>TA 的昵称</label><input type="text" id="inpPartnerName" maxlength="12" placeholder="小羊" /></div>
       </div>
       <div class="form-row-2">
         <div class="form-group"><label>🌱 认识的日子</label><input type="date" id="inpMeetDate" /></div>
@@ -1012,14 +1007,14 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="three.min.js?v=16"></script>
-  <script src="GLTFLoader.js?v=16"></script>
-  <script src="duo_3d_mascots.js?v=16"></script>
-  <script src="sync_engine.js?v=16"></script>
-  <script src="audio_studio.js?v=16"></script>
-  <script src="couple_plus.js?v=16"></script>
-  <script src="ai_companion.js?v=16"></script>
-  <script src="home_builder.js?v=16"></script>
-  <script src="app.js?v=16"></script>
+  <script src="three.min.js?v=17"></script>
+  <script src="GLTFLoader.js?v=17"></script>
+  <script src="duo_3d_mascots.js?v=17"></script>
+  <script src="sync_engine.js?v=17"></script>
+  <script src="audio_studio.js?v=17"></script>
+  <script src="couple_plus.js?v=17"></script>
+  <script src="ai_companion.js?v=17"></script>
+  <script src="home_builder.js?v=17"></script>
+  <script src="app.js?v=17"></script>
 </body>
 </html>

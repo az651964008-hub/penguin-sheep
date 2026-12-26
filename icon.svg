@@ -7,12 +7,12 @@
     </linearGradient>
   </defs>
   <rect width="512" height="512" rx="120" fill="url(#bg)"/>
-  <!-- 左：小企鹅 -->
+  <!-- 左：企鹅 -->
   <ellipse cx="176" cy="288" rx="92" ry="112" fill="#3b5b8a" stroke="#1e3a5f" stroke-width="8"/>
   <ellipse cx="176" cy="306" rx="64" ry="82" fill="#ffffff"/>
   <circle cx="150" cy="252" r="10" fill="#1e293b"/><circle cx="202" cy="252" r="10" fill="#1e293b"/>
   <path d="M162 272 Q176 262 190 272 Q176 290 162 272 Z" fill="#fb923c"/>
-  <!-- 右：小绵羊 -->
+  <!-- 右：小羊 -->
   <g fill="#ffffff" stroke="#d8a2b9" stroke-width="7">
     <circle cx="300" cy="222" r="34"/><circle cx="344" cy="208" r="38"/><circle cx="384" cy="226" r="32"/>
     <circle cx="342" cy="316" r="76"/>

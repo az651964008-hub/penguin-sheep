@@ -14,8 +14,8 @@
       model: 'deepseek-chat',
       activeSpace: 'shared', // 'shared' | 'private'
       sharedMemory: [
-        '- 男生：小企鹅 🐧（稳重又宠人，细节控）',
-        '- 女生：小绵羊 🐑（温柔可爱，喜欢晚霞、大海和被细心记挂）',
+        '- 男生：企鹅 🐧（稳重又宠人，细节控）',
+        '- 女生：小羊 🐑（温柔可爱，喜欢晚霞、大海和被细心记挂）',
         '- 共同约定：互相分享天气、一起装饰我们的小家、珍藏每一张照片记忆',
       ].join('\n'),
       // 个人私密记忆按角色隔离存放本地，不自动发给对方
@@ -30,8 +30,8 @@
         },
       ],
       privateMessages: {
-        A: [{ id: 'ai_init_a', role: 'assistant', fromName: '🐧 企鹅秘密军师', text: '这里是【🐧 企鹅专属秘密军师】！这里的对话与个人记忆仅你本地可见，不会自动暴露给小绵羊。\n适合悄悄记礼物灵感、筹备惊喜、练哄人话术；想分享时点「✨ 同步到共同记忆」即可~', ts: Date.now() }],
-        B: [{ id: 'ai_init_b', role: 'assistant', fromName: '🐑 小羊秘密军师', text: '欢迎来到【🐑 小羊专属秘密军师】！仅你本地可见，每天有 10 条专属悄悄话额度~\n想倾诉小情绪、记下给小企鹅的惊喜灵感，或者直接让我帮你操作网页功能都可以！', ts: Date.now() }],
+        A: [{ id: 'ai_init_a', role: 'assistant', fromName: '🐧 企鹅秘密军师', text: '这里是【🐧 企鹅专属秘密军师】！这里的对话与个人记忆仅你本地可见，不会自动暴露给小羊。\n适合悄悄记礼物灵感、筹备惊喜、练哄人话术；想分享时点「✨ 同步到共同记忆」即可~', ts: Date.now() }],
+        B: [{ id: 'ai_init_b', role: 'assistant', fromName: '🐑 小羊秘密军师', text: '欢迎来到【🐑 小羊专属秘密军师】！仅你本地可见，每天有 10 条专属悄悄话额度~\n想倾诉小情绪、记下给企鹅的惊喜灵感，或者直接让我帮你操作网页功能都可以！', ts: Date.now() }],
       },
       // 小羊秘密军师每日配额统计 { date: 'YYYY-MM-DD', count: 0 }
       sheepQuota: { date: new Date().toISOString().slice(0, 10), count: 0 },
@@ -99,12 +99,12 @@
     return [
       isPrivate
         ? (role === 'B'
-          ? '你是「🐑 小羊专属秘密军师」，只对女生小绵羊可见，温柔贴心、懂女孩子心思，帮她倾听、出主意或偷偷给小企鹅准备小惊喜。'
-          : '你是「🐧 企鹅专属秘密军师」，只对男生小企鹅可见，高情商、懂浪漫不油腻，帮他哄小绵羊、记礼物灵感、策划惊喜。')
+          ? '你是「🐑 小羊专属秘密军师」，只对女生小羊可见，温柔贴心、懂女孩子心思，帮她倾听、出主意或偷偷给企鹅准备小惊喜。'
+          : '你是「🐧 企鹅专属秘密军师」，只对男生企鹅可见，高情商、懂浪漫不油腻，帮他哄小羊、记礼物灵感、策划惊喜。')
         : '你是「企鹅与小羊双城小屋」的共同 AI 恋爱管家（双方都能看到这里的对话），风格温暖可爱、真诚高情商、不油腻。',
       '',
       '【实时双城现场】',
-      `- 当前与你对话的是：${role === 'B' ? '女生小绵羊🐑' : '男生小企鹅🐧'}（${ctx.myName || ''}），伴侣：${ctx.partnerName || ''}`,
+      `- 当前与你对话的是：${role === 'B' ? '女生小羊🐑' : '男生企鹅🐧'}（${ctx.myName || ''}），伴侣：${ctx.partnerName || ''}`,
       `- 在一起第 ${ctx.loveDays || 1} 天 · 相距 ${ctx.distanceKm ?? '--'} km`,
       `- 我的城市天气：${ctx.myCity || '--'} ${ctx.myWeather || '--'}（晚霞${ctx.mySunset ?? '--'}分 / 彩虹${ctx.myRainbow ?? '--'}%）`,
       `- TA 的城市天气：${ctx.partnerCity || '--'} ${ctx.partnerWeather || '--'}（晚霞${ctx.partnerSunset ?? '--'}分）`,
@@ -294,7 +294,7 @@
 
     isSending = true;
     const msgs = getActiveMessages();
-    const myName = window.BunnyBridge ? window.BunnyBridge.getMyName() : (role === 'B' ? '小绵羊' : '小企鹅');
+    const myName = window.BunnyBridge ? window.BunnyBridge.getMyName() : (role === 'B' ? '小羊' : '企鹅');
     const userMsg = { id: 'um_' + Date.now().toString(36), role: 'user', senderRole: role, fromName: myName, text, ts: Date.now() };
     msgs.push(userMsg);
     if (st.activeSpace === 'shared') window.BunnyBridge?.publish('ai_shared_msg', userMsg);
@@ -402,7 +402,7 @@
     const role = getRole();
     const priv = (st.privateMemory[role] || '').trim();
     if (!priv) { window.BunnyBridge?.toast('你的个人秘密记忆目前是空的哦~'); return; }
-    const header = `\n--- 由${role === 'B' ? '小绵羊🐑' : '小企鹅🐧'}于 ${todayStr()} 同步 ---\n`;
+    const header = `\n--- 由${role === 'B' ? '小羊🐑' : '企鹅🐧'}于 ${todayStr()} 同步 ---\n`;
     st.sharedMemory = (st.sharedMemory ? st.sharedMemory + header : '') + priv;
     save();
     window.BunnyBridge?.publish('ai_shared_memory_sync', { memory: st.sharedMemory });

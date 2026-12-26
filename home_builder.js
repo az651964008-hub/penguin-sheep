@@ -133,8 +133,8 @@
         blueprint: null,
       },
       items: [
-        { id: 'duo_penguin', kind: 'duo_penguin', name: '小企鹅', x: -1.15, y: 0, z: 5.5, scale: 0.96, rotY: 0.25 },
-        { id: 'duo_sheep', kind: 'duo_sheep', name: '小绵羊', x: 1.15, y: 0, z: 5.5, scale: 0.96, rotY: -0.25 },
+        { id: 'duo_penguin', kind: 'duo_penguin', name: '企鹅', x: -1.15, y: 0, z: 5.5, scale: 0.96, rotY: 0.25 },
+        { id: 'duo_sheep', kind: 'duo_sheep', name: '小羊', x: 1.15, y: 0, z: 5.5, scale: 0.96, rotY: -0.25 },
       ],
       updatedAt: Date.now(),
     };
@@ -625,10 +625,13 @@
       box(14.8, H2, 0.52, mPlaster, -0.2, H2 / 2, -7.1);
       box(0.52, H2, 9.4, mPlaster, -7.4, H2 / 2, -2.6);
       box(0.52, H2, 9.4, mPlaster, 7.0, H2 / 2, -2.6);
-      // 大面落地黑框暖光窗
-      box(4.8, 4.8, 0.12, mWarmGlass, -3.5, 2.8, -6.82, false);
-      box(0.10, 4.9, 0.14, mMetal, -3.5, 2.8, -6.78, false);
-      box(4.9, 0.10, 0.14, mMetal, -3.5, 2.8, -6.78, false);
+      // 大面落地黑框暖光窗（严格限制在墙高之内，绝不戳出屋顶！）
+      const winH = Math.min(4.6, H2 - 0.85), winY = winH / 2 + 0.42;
+      box(4.8, winH, 0.12, mWarmGlass, -3.5, winY, -6.82, false);
+      box(0.10, winH + 0.08, 0.14, mMetal, -3.5, winY, -6.78, false);
+      box(4.9, 0.10, 0.14, mMetal, -3.5, winY, -6.78, false);
+      box(4.9, 0.10, 0.14, mMetal, -3.5, winY + winH / 2, -6.78, false);
+      box(4.9, 0.10, 0.14, mMetal, -3.5, winY - winH / 2, -6.78, false);
       if (floors === 2) {
         box(10.6, 0.34, 6.2, mWood, -1.8, F2Y, -3.9);
         box(10.6, 0.92, 0.08, mGlass, -1.8, F2Y + 0.62, -0.82, false);
@@ -926,6 +929,519 @@
     topWarm.position.set(2.2, 6.8, 1.2); group.add(topWarm);
   }
 
+  // ==================== 🛋️ 照片级室内实景切面小屋 3D 精雕引擎（纯室内，零草坪，逐物还原！） ====================
+  function makePlaidTex(baseHex = '#7c2e30', lineHex = '#e6cfc0') {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = baseHex; ctx.fillRect(0, 0, 256, 256);
+    const baseCol = new THREE.Color(baseHex || '#7c2e30');
+    const lineCol = new THREE.Color(lineHex || '#f0ded2');
+    const baseHsl = {}, lineHsl = {}; baseCol.getHSL(baseHsl); lineCol.getHSL(lineHsl);
+    // 若传入线条色与底色对比度太低，自动改用暖米白织线，让格纹清晰可见！
+    const hiLine = Math.abs(lineHsl.l - baseHsl.l) < 0.28 ? '#f3e3d6' : lineHex;
+    const dark = shiftHex(baseHex, -0.16);
+    ctx.fillStyle = dark;
+    for (let i = 0; i < 256; i += 32) {
+      ctx.globalAlpha = 0.50; ctx.fillRect(i, 0, 12, 256); ctx.fillRect(0, i, 256, 12);
+    }
+    ctx.fillStyle = hiLine;
+    for (let i = 0; i < 256; i += 32) {
+      ctx.globalAlpha = 0.78; ctx.fillRect(i + 17, 0, 2.6, 256); ctx.fillRect(0, i + 17, 256, 2.6);
+      ctx.globalAlpha = 0.48; ctx.fillRect(i + 23, 0, 1.8, 256); ctx.fillRect(0, i + 23, 256, 1.8);
+    }
+    ctx.globalAlpha = 1;
+    const tex = setSrgb(new THREE.CanvasTexture(c));
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(2.4, 2.4);
+    return tex;
+  }
+
+  function makeFleeceRugTex(hex = '#efe6da') {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = hex; ctx.fillRect(0, 0, 256, 256);
+    const l1 = shiftHex(hex, 0.04), l2 = shiftHex(hex, -0.05);
+    for (let i = 0; i < 2600; i++) {
+      ctx.fillStyle = i % 2 === 0 ? l1 : l2;
+      ctx.fillRect((i * 47) % 256, (i * 89) % 256, 3, 2);
+    }
+    ctx.strokeStyle = 'rgba(120,100,80,0.12)'; ctx.lineWidth = 6; ctx.strokeRect(4, 4, 248, 248);
+    return setSrgb(new THREE.CanvasTexture(c));
+  }
+
+  function makeTileFloorTex(hex = '#dfd5c8') {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = hex; ctx.fillRect(0, 0, 512, 512);
+    ctx.strokeStyle = 'rgba(130,115,95,0.16)'; ctx.lineWidth = 2;
+    for (let i = 0; i <= 512; i += 128) {
+      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke();
+    }
+    const tex = setSrgb(new THREE.CanvasTexture(c));
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(2, 2);
+    return tex;
+  }
+
+  function makeIndoorBackWallTex(wallHex = '#e6dccb', effect = 'warm_wash', mobileNormX = 0.54) {
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+    const ctx = c.getContext('2d');
+    const bg = ctx.createLinearGradient(0, 0, 0, 512);
+    bg.addColorStop(0, shiftHex(wallHex, 0.04));
+    bg.addColorStop(0.55, wallHex);
+    bg.addColorStop(1, shiftHex(wallHex, -0.06));
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, 1024, 512);
+
+    // 柔和吊顶射灯洗墙光弧
+    [0.2, 0.5, 0.8].forEach(u => {
+      const gx = u * 1024;
+      const rg = ctx.createRadialGradient(gx, 10, 8, gx, 90, 210);
+      rg.addColorStop(0, 'rgba(255,248,232,0.52)');
+      rg.addColorStop(0.5, 'rgba(255,238,204,0.16)');
+      rg.addColorStop(1, 'rgba(255,238,204,0)');
+      ctx.fillStyle = rg; ctx.fillRect(gx - 220, 0, 440, 290);
+    });
+
+    // 迪斯科镜面/星光墙面散射光斑（高度还原星星风铃投射到墙上的浪漫光影！）
+    if (effect === 'starlight') {
+      const cx = Math.max(220, Math.min(820, mobileNormX * 1024)), cy = 152;
+      const halo = ctx.createRadialGradient(cx, cy, 10, cx, cy, 240);
+      halo.addColorStop(0, 'rgba(255,255,250,0.88)');
+      halo.addColorStop(0.32, 'rgba(255,252,240,0.34)');
+      halo.addColorStop(1, 'rgba(255,250,235,0)');
+      ctx.fillStyle = halo; ctx.fillRect(cx - 260, 0, 520, 400);
+      // 环绕星光散斑椭圆
+      for (let i = 0; i < 30; i++) {
+        const ang = (i / 30) * Math.PI * 2 + (i % 3) * 0.14;
+        const dist = 52 + (i % 4) * 56 + ((i * 29) % 24);
+        const sx = cx + Math.cos(ang) * dist * 1.42;
+        const sy = cy + Math.sin(ang) * dist * 0.72;
+        if (sy < 18 || sy > 365 || sx < 24 || sx > 1000) continue;
+        ctx.save();
+        ctx.translate(sx, sy); ctx.rotate(ang);
+        ctx.fillStyle = `rgba(255,254,248,${0.38 + (i % 3) * 0.18})`;
+        ctx.beginPath(); ctx.ellipse(0, 0, 14 + (i % 4) * 5, 6 + (i % 3) * 2.5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+    }
+    return setSrgb(new THREE.CanvasTexture(c));
+  }
+
+  function makeArtCanvasTex(motif = 'tree', bgHex = '#f8f5ef') {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 320;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = bgHex; ctx.fillRect(0, 0, 256, 320);
+    if (motif === 'tree') {
+      ctx.fillStyle = '#2c2c30';
+      // 精致黑白极简圣诞树与小剪影画
+      for (let k = 0; k < 5; k++) {
+        const y = 78 + k * 34, w = 22 + k * 17;
+        ctx.beginPath(); ctx.moveTo(154, y - 28); ctx.lineTo(154 - w, y + 18); ctx.lineTo(154 + w, y + 18); ctx.closePath(); ctx.fill();
+      }
+      ctx.fillRect(148, 232, 12, 28);
+      // 左侧可爱小人剪影
+      ctx.beginPath(); ctx.arc(76, 212, 14, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(76, 224); ctx.lineTo(58, 260); ctx.lineTo(94, 260); ctx.closePath(); ctx.fill();
+    } else if (motif === 'heart') {
+      ctx.strokeStyle = '#e11d48'; ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.arc(104, 130, 34, Math.PI, 0); ctx.arc(152, 130, 34, Math.PI, 0);
+      ctx.lineTo(128, 214); ctx.closePath(); ctx.stroke();
+    } else {
+      const g = ctx.createLinearGradient(0, 0, 0, 320);
+      g.addColorStop(0, '#fde68a'); g.addColorStop(0.55, '#fca5a5'); g.addColorStop(1, '#93c5fd');
+      ctx.fillStyle = g; ctx.fillRect(18, 18, 220, 284);
+      ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(128, 128, 36, 0, Math.PI * 2); ctx.fill();
+    }
+    return setSrgb(new THREE.CanvasTexture(c));
+  }
+
+  function makeHeartBalloonMesh(colorHex = '#c7345a') {
+    const g = new THREE.Group();
+    const s = new THREE.Shape();
+    s.moveTo(0, 0);
+    s.bezierCurveTo(0, 0.35, -0.58, 0.65, -0.58, 1.05);
+    s.bezierCurveTo(-0.58, 1.48, -0.1, 1.56, 0, 1.24);
+    s.bezierCurveTo(0.1, 1.56, 0.58, 1.48, 0.58, 1.05);
+    s.bezierCurveTo(0.58, 0.65, 0, 0.35, 0, 0);
+    const geo = new THREE.ExtrudeGeometry(s, { depth: 0.28, bevelEnabled: true, bevelThickness: 0.20, bevelSize: 0.16, bevelSegments: 6, curveSegments: 20 });
+    geo.center();
+    const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(colorHex), roughness: 0.18, metalness: 0.32 });
+    const heart = new THREE.Mesh(geo, mat);
+    heart.scale.set(1.12, 1.15, 1.0);
+    heart.castShadow = true; heart.receiveShadow = true;
+    g.add(heart);
+    // 底部气球打结小尾口
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.18, 8), mat);
+    tail.position.y = -0.96; g.add(tail);
+    return g;
+  }
+
+  function makeMiniPlushie(animal = 'sheep', colorHex = '#ffffff', accentHex = '#222226') {
+    const g = new THREE.Group();
+    const mMain = new THREE.MeshStandardMaterial({ color: new THREE.Color(colorHex || '#ffffff'), roughness: 0.88 });
+    const mAcc = new THREE.MeshStandardMaterial({ color: new THREE.Color(accentHex || '#222226'), roughness: 0.78 });
+    if (animal === 'cat') {
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.26, 14, 12), mMain);
+      body.scale.set(1.0, 0.78, 1.35); body.position.y = 0.20; body.castShadow = true; g.add(body);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.20, 14, 12), mMain);
+      head.position.set(0, 0.34, 0.24); head.castShadow = true; g.add(head);
+      [-0.11, 0.11].forEach(ex => {
+        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.16, 6), mMain);
+        ear.position.set(ex, 0.52, 0.24); g.add(ear);
+      });
+      // 白爪小细节
+      [-0.10, 0.10].forEach(px => {
+        const paw = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), mAcc);
+        paw.position.set(px, 0.08, 0.32); g.add(paw);
+      });
+    } else {
+      // 圆滚滚软萌小羊/小狗/兔子毛绒公仔
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 12), mMain);
+      body.scale.set(1.05, 0.88, 1.2); body.position.y = 0.24; body.castShadow = true; g.add(body);
+      const face = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), mAcc);
+      face.position.set(0, 0.27, 0.27); g.add(face);
+      [-0.18, 0.18].forEach(ex => {
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), mAcc);
+        ear.scale.set(0.6, 1.3, 0.7); ear.position.set(ex, 0.29, 0.22); g.add(ear);
+      });
+    }
+    return g;
+  }
+
+  function makeStarMobile(accentHex = '#3b82f6') {
+    const g = new THREE.Group();
+    const wireM = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.25, metalness: 0.75 });
+    const mirrorM = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.08, metalness: 0.92, emissive: 0xffffff, emissiveIntensity: 0.25 });
+    const starM = new THREE.MeshStandardMaterial({ color: new THREE.Color(accentHex || '#3b82f6'), roughness: 0.18, metalness: 0.65, emissive: new THREE.Color(accentHex || '#3b82f6'), emissiveIntensity: 0.35 });
+    // 顶部细吊线
+    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.45, 6), wireM);
+    cord.position.y = 0.72; g.add(cord);
+    // 金属装饰圆环
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.014, 8, 24), wireM);
+    g.add(ring);
+    // 中心镜面迪斯科球
+    const disco = new THREE.Mesh(new THREE.IcosahedronGeometry(0.14, 1), mirrorM);
+    g.add(disco);
+    // 悬垂蓝色与银色立体星星
+    [[-0.24, -0.34, 0.06, starM], [0.22, -0.28, -0.04, starM], [0.02, -0.44, 0.08, mirrorM], [-0.12, 0.18, 0.05, starM]].forEach(([sx, sy, sz, mat]) => {
+      const stMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.095, 0), mat);
+      stMesh.scale.set(1.1, 1.1, 0.35);
+      stMesh.position.set(sx, sy, sz); g.add(stMesh);
+    });
+    const pt = new THREE.PointLight(0xfff9ee, 1.35, 10);
+    pt.position.set(0, -0.1, 0.35); g.add(pt);
+    return g;
+  }
+
+  function buildIndoorRoomDiorama(group, bp, wb) {
+    const ind = bp.indoor || {};
+    const wl = ind.wallLeft || { type: 'plain', color: '#e3dacb' };
+    const wbCfg = ind.wallBack || { type: 'plain', color: '#e5dccd', hasCrownMolding: true, hasDownlights: true, wallLightEffect: 'warm_wash' };
+    const fl = ind.floor || { material: 'tile', color: '#dfd6c8' };
+    const rg = ind.rug || { shape: 'rect', color: '#efe7dc', x: -1.3, z: 1.5, w: 6.4, d: 5.2 };
+    const items = Array.isArray(ind.items) ? ind.items : [];
+
+    const W = 11.6, D = 9.8, H = 6.2;
+    const xL = -W / 2, zB = -D / 2;
+
+    const mShell = new THREE.MeshStandardMaterial({ color: 0xf6f1e9, roughness: 0.72 });
+    const mFloor = new THREE.MeshStandardMaterial({
+      map: fl.material === 'wood' ? makeWoodFloorTex(fl.color || '#d8c3a5') : makeTileFloorTex(fl.color || '#dfd6c8'),
+      roughness: fl.material === 'wood' ? 0.45 : 0.38,
+    });
+    const mobileItem = items.find(i => i.type === 'hanging_mobile');
+    const mobileNormX = mobileItem ? (mobileItem.x - xL) / W : 0.56;
+    const mBackWall = new THREE.MeshStandardMaterial({
+      map: makeIndoorBackWallTex(wbCfg.color || '#e5dccd', wbCfg.wallLightEffect || 'warm_wash', mobileNormX),
+      roughness: 0.72,
+    });
+    const mLeftWall = new THREE.MeshStandardMaterial({ color: new THREE.Color(wl.color || '#e3dacb'), roughness: 0.74 });
+    const mMolding = new THREE.MeshStandardMaterial({ color: 0xfbf8f3, roughness: 0.58 });
+    const mGlow = new THREE.MeshBasicMaterial({ color: 0xfff3d4 });
+    const mMetal = new THREE.MeshStandardMaterial({ color: 0x26262a, roughness: 0.32, metalness: 0.72 });
+
+    const box = (w, h, d, mat, x, y, z, shadow = true) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(x, y, z);
+      if (shadow) { m.castShadow = true; m.receiveShadow = true; }
+      group.add(m);
+      return m;
+    };
+
+    // ===== 1. 洁净室内切面盒子底座 + 左墙 + 后墙（绝无草坪与室外杂物！） =====
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(W + 0.5, 0.52, D + 0.5), [mShell, mShell, mFloor, mShell, mShell, mShell]);
+    slab.position.set(-0.12, -0.26, -0.12); slab.receiveShadow = true; group.add(slab);
+    // 后墙外框 + 内饰面
+    box(W + 0.5, H, 0.36, mShell, -0.12, H / 2, zB - 0.18, true);
+    const backFace = new THREE.Mesh(new THREE.PlaneGeometry(W, H), mBackWall);
+    backFace.position.set(0, H / 2, zB + 0.01); backFace.receiveShadow = true; group.add(backFace);
+    // 左墙外框 + 内饰面
+    box(0.36, H, D + 0.5, mShell, xL - 0.18, H / 2, -0.12, true);
+    const leftFace = new THREE.Mesh(new THREE.PlaneGeometry(D, H), mLeftWall);
+    leftFace.rotation.y = Math.PI / 2; leftFace.position.set(xL + 0.01, H / 2, 0); leftFace.receiveShadow = true; group.add(leftFace);
+
+    // ===== 2. 阶梯式石膏线吊顶 + 嵌入式暖光筒灯 =====
+    if (wbCfg.hasCrownMolding !== false) {
+      box(W + 0.2, 0.38, 0.95, mMolding, 0, H - 0.19, zB + 0.48, false);
+      box(W + 0.2, 0.14, 1.12, mMolding, 0, H - 0.42, zB + 0.54, false);
+      box(0.95, 0.38, D + 0.2, mMolding, xL + 0.48, H - 0.19, 0, false);
+      box(1.12, 0.14, D + 0.2, mMolding, xL + 0.54, H - 0.42, 0, false);
+    }
+    if (wbCfg.hasDownlights !== false) {
+      [-3.4, 0.2, 3.6].forEach(lx => {
+        const bulb = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.04, 16), mGlow);
+        bulb.position.set(lx, H - 0.50, zB + 0.65); group.add(bulb);
+      });
+    }
+
+    // ===== 3. 左侧墙体材质（落地褶皱窗帘 / 暖光大窗 / 木饰墙） =====
+    if (wl.type === 'curtain') {
+      const curtMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(wl.curtainColor || '#d7cdbb'), roughness: 0.86 });
+      const curtH = H - 0.52;
+      const pleats = 24, stepZ = (D - 0.4) / pleats;
+      for (let i = 0; i < pleats; i++) {
+        const pz = zB + 0.25 + (i + 0.5) * stepZ;
+        const wave = new THREE.Mesh(new THREE.CylinderGeometry(stepZ * 0.58, stepZ * 0.62, curtH, 10, 1, false, -Math.PI * 0.5, Math.PI), curtMat);
+        wave.rotation.y = Math.PI / 2;
+        wave.scale.set(0.65, 1, 1);
+        wave.position.set(xL + 0.18 + (i % 2 === 0 ? 0.08 : -0.02), curtH / 2 + 0.02, pz);
+        wave.castShadow = true; wave.receiveShadow = true;
+        group.add(wave);
+      }
+    } else if (wl.type === 'window') {
+      const wH = Math.min(3.8, H - 1.4);
+      const winM = new THREE.MeshStandardMaterial({ color: 0xfff0d4, emissive: 0xffe4b3, emissiveIntensity: 0.72, roughness: 0.2 });
+      const pane = new THREE.Mesh(new THREE.PlaneGeometry(5.6, wH), winM);
+      pane.rotation.y = Math.PI / 2; pane.position.set(xL + 0.04, 2.75, -0.4); group.add(pane);
+      box(0.08, wH + 0.1, 0.08, mMetal, xL + 0.06, 2.75, -0.4, false);
+      box(0.08, 0.08, 5.7, mMetal, xL + 0.06, 2.75, -0.4, false);
+    }
+
+    // ===== 4. 室内地毯（长方形/圆形柔绒地毯，零穿模） =====
+    if (rg.shape && rg.shape !== 'none') {
+      const rugMat = new THREE.MeshStandardMaterial({ map: makeFleeceRugTex(rg.color || '#efe7dc'), roughness: 0.94 });
+      if (rg.shape === 'round') {
+        const rMesh = new THREE.Mesh(new THREE.CylinderGeometry(Math.min(rg.w || 5, 6.2) / 2, Math.min(rg.w || 5, 6.2) / 2, 0.05, 36), rugMat);
+        rMesh.position.set(rg.x || 0, 0.03, rg.z || 1.1); rMesh.receiveShadow = true; group.add(rMesh);
+      } else {
+        const rw = Math.min(7.2, Math.max(3.2, rg.w || 6.2));
+        const rd = Math.min(6.0, Math.max(3.0, rg.d || 5.2));
+        const rMesh = new THREE.Mesh(new THREE.BoxGeometry(rw, 0.05, rd), rugMat);
+        rMesh.position.set(Math.max(-2.2, Math.min(2.2, rg.x ?? -1.3)), 0.03, Math.max(-0.8, Math.min(2.2, rg.z ?? 1.5)));
+        rMesh.receiveShadow = true; group.add(rMesh);
+      }
+    }
+
+    // ===== 5. 先建主大件（沙发/大床），记录锚点，让毛毯/抱枕/玩偶/挂画精准贴合不浮空！ =====
+    let sofaAnchor = null;
+    let bedAnchor = null;
+
+    items.filter(it => it.type === 'sofa' || it.type === 'bed').forEach(it => {
+      if (it.type === 'sofa') {
+        const seats = Math.max(2, Math.min(4, Math.round(it.seats || 4)));
+        const sw = Math.min(8.4, Math.max(4.4, it.w || 7.6));
+        const sx = Math.max(xL + sw / 2 + 1.15, Math.min(W / 2 - sw / 2 - 0.15, it.x ?? 0.9));
+        const sz = zB + 1.52;
+        const isLeather = it.material !== 'fabric';
+        const mSofa = new THREE.MeshStandardMaterial({
+          color: new THREE.Color(it.color || '#c89150'),
+          roughness: isLeather ? 0.36 : 0.84,
+          metalness: isLeather ? 0.05 : 0.0,
+        });
+        const gSofa = new THREE.Group();
+        gSofa.position.set(sx, 0, sz);
+
+        // 纤细深色金属沙发脚
+        const legY = 0.14;
+        [[-sw / 2 + 0.35, -0.85], [sw / 2 - 0.35, -0.85], [-sw / 2 + 0.35, 0.85], [sw / 2 - 0.35, 0.85]].forEach(([lx, lz]) => {
+          const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.025, 0.28, 8), mMetal);
+          lg.position.set(lx, legY, lz); gSofa.add(lg);
+        });
+        // 底座框架
+        const baseM = new THREE.Mesh(new THREE.BoxGeometry(sw - 0.1, 0.34, 2.05), mSofa);
+        baseM.position.set(0, 0.42, 0); baseM.castShadow = true; baseM.receiveShadow = true; gSofa.add(baseM);
+        // 分体饱满座垫 + 分体靠背 + 倾斜头枕（高度还原现代真皮大沙发层次感！）
+        const innerW = sw - 0.96, cw = innerW / seats;
+        for (let i = 0; i < seats; i++) {
+          const cx = -innerW / 2 + (i + 0.5) * cw;
+          const seatC = new THREE.Mesh(new THREE.BoxGeometry(cw - 0.06, 0.28, 1.56), mSofa);
+          seatC.position.set(cx, 0.72, 0.22); seatC.castShadow = true; seatC.receiveShadow = true; gSofa.add(seatC);
+          const backLow = new THREE.Mesh(new THREE.BoxGeometry(cw - 0.07, 0.62, 0.44), mSofa);
+          backLow.position.set(cx, 1.12, -0.68); backLow.rotation.x = -0.14; backLow.castShadow = true; gSofa.add(backLow);
+          const headRest = new THREE.Mesh(new THREE.BoxGeometry(cw - 0.08, 0.46, 0.34), mSofa);
+          headRest.position.set(cx, 1.60, -0.82); headRest.rotation.x = -0.22; headRest.castShadow = true; gSofa.add(headRest);
+        }
+        // 左右宽大圆润扶手
+        [-1, 1].forEach(side => {
+          const arm = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.88, 2.02), mSofa);
+          arm.position.set(side * (sw / 2 - 0.23), 0.72, 0.02); arm.castShadow = true; arm.receiveShadow = true; gSofa.add(arm);
+          const armTop = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 2.0, 12), mSofa);
+          armTop.rotation.x = Math.PI / 2; armTop.position.set(side * (sw / 2 - 0.23), 1.15, 0.02); gSofa.add(armTop);
+        });
+        group.add(gSofa);
+        sofaAnchor = { x: sx, z: sz, w: sw, seatY: 0.87, backY: 1.82, backZ: sz - 0.98 };
+      } else if (it.type === 'bed') {
+        const bx = Math.max(-2.6, Math.min(2.6, it.x ?? -0.8)), bz = zB + 2.35;
+        const mHead = new THREE.MeshStandardMaterial({ color: new THREE.Color(it.headboardColor || '#b58250'), roughness: 0.55 });
+        const mMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(it.color || '#faf4eb'), roughness: 0.85 });
+        const mBlk = new THREE.MeshStandardMaterial({ color: new THREE.Color(it.blanketColor || '#d4a38a'), roughness: 0.88 });
+        box(3.8, 1.55, 0.22, mHead, bx, 0.82, zB + 0.16);
+        box(3.7, 0.62, 4.1, mMat, bx, 0.34, bz);
+        box(3.74, 0.24, 1.85, mBlk, bx, 0.58, bz + 1.05);
+        [-0.9, 0.9].forEach(px => box(1.1, 0.28, 0.58, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }), bx + px, 0.78, zB + 0.68));
+        bedAnchor = { x: bx, z: bz, w: 3.7, seatY: 0.68 };
+      }
+    });
+
+    // ===== 6. 再精确贴合软装、玩偶、格纹毯、气球、挂画、星光吊饰与其他所有家具！ =====
+    let pillowIdx = 0;
+    items.forEach(it => {
+      if (it.type === 'sofa' || it.type === 'bed') return;
+
+      if (it.type === 'throw_blanket' && (sofaAnchor || bedAnchor)) {
+        const a = sofaAnchor || bedAnchor;
+        const isRight = it.on !== 'sofa_left';
+        const bx = a.x + (isRight ? a.w * 0.27 : -a.w * 0.27);
+        const bw = Math.min(2.65, a.w * 0.36);
+        const mPlaid = it.pattern === 'plaid'
+          ? new THREE.MeshStandardMaterial({ map: makePlaidTex(it.color || '#7c2e30', it.patternColor || '#e4cfc0'), roughness: 0.92 })
+          : new THREE.MeshStandardMaterial({ color: new THREE.Color(it.color || '#7c2e30'), roughness: 0.92 });
+        // 顶部搭在沙发座垫上 + 前缘自然垂落到地面地毯
+        const topSheet = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.09, 1.48), mPlaid);
+        topSheet.position.set(bx, a.seatY + 0.05, a.z + 0.30); topSheet.castShadow = true; group.add(topSheet);
+        const frontDrape = new THREE.Mesh(new THREE.BoxGeometry(bw * 0.96, a.seatY + 0.02, 0.12), mPlaid);
+        frontDrape.position.set(bx, a.seatY / 2 + 0.04, a.z + 1.08); frontDrape.rotation.x = -0.18; frontDrape.castShadow = true; group.add(frontDrape);
+        const floorFold = new THREE.Mesh(new THREE.BoxGeometry(bw * 0.94, 0.08, 0.82), mPlaid);
+        floorFold.position.set(bx - 0.12, 0.07, a.z + 1.48); floorFold.rotation.y = 0.12; floorFold.receiveShadow = true; group.add(floorFold);
+      } else if (it.type === 'pillow' && (sofaAnchor || bedAnchor)) {
+        const a = sofaAnchor || bedAnchor;
+        const pOff = it.pos === 'left' ? -a.w * 0.22 : (it.pos === 'right' ? a.w * 0.10 : (pillowIdx - 0.5) * 0.95);
+        pillowIdx++;
+        const mPil = new THREE.MeshStandardMaterial({ color: new THREE.Color(it.color || '#faf5ee'), roughness: 0.9 });
+        const pil = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.62, 0.24), mPil);
+        pil.position.set(a.x + pOff, a.seatY + 0.31, a.z - 0.24);
+        pil.rotation.x = -0.26; pil.rotation.y = (pillowIdx % 2 === 0 ? 0.18 : -0.14);
+        pil.castShadow = true; group.add(pil);
+        if (it.secondaryColor) {
+          const trim = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.60, 0.26), new THREE.MeshStandardMaterial({ color: new THREE.Color(it.secondaryColor), roughness: 0.85 }));
+          trim.position.set(a.x + pOff + 0.25, a.seatY + 0.31, a.z - 0.23); trim.rotation.copy(pil.rotation); group.add(trim);
+        }
+      } else if (it.type === 'plush_toy') {
+        const a = sofaAnchor || bedAnchor;
+        const pl = makeMiniPlushie(it.animal || 'sheep', it.color || '#ffffff', it.accentColor || '#222226');
+        if (a && it.on !== 'floor') {
+          let px = a.x, pz = a.z + 0.15, py = a.seatY;
+          if (it.on === 'sofa_left') { px = a.x - a.w * 0.33; pz = a.z - 0.18; }
+          else if (it.on === 'sofa_center') { px = a.x - a.w * 0.14; pz = a.z + 0.12; }
+          else if (it.on === 'sofa_right' || it.on === 'blanket') { px = a.x + a.w * 0.26; pz = a.z + 0.98; py = 0.12; }
+          pl.position.set(px, py, pz);
+          pl.rotation.y = (it.on === 'sofa_left' ? 0.45 : -0.25);
+        } else {
+          pl.position.set(it.x ?? 0, 0, it.z ?? 1.2);
+        }
+        group.add(pl);
+      } else if (it.type === 'wall_art') {
+        const artW = 1.18, artH = 1.48;
+        const frG = new THREE.Group();
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(artW + 0.12, artH + 0.12, 0.08), new THREE.MeshStandardMaterial({ color: new THREE.Color(it.frameColor || '#1f1f22'), roughness: 0.45 }));
+        frame.castShadow = true; frG.add(frame);
+        const pic = new THREE.Mesh(new THREE.PlaneGeometry(artW, artH), new THREE.MeshStandardMaterial({ map: makeArtCanvasTex(it.motif || 'tree', it.bgColor || '#f8f5ef'), roughness: 0.4 }));
+        pic.position.z = 0.045; frG.add(pic);
+        const ax = sofaAnchor
+          ? (it.pos === 'left' ? sofaAnchor.x - sofaAnchor.w * 0.25 : (it.pos === 'right' ? sofaAnchor.x + sofaAnchor.w * 0.25 : sofaAnchor.x))
+          : (it.pos === 'left' ? -2.2 : (it.pos === 'right' ? 2.4 : 0));
+        const ay = (it.restingOn === 'sofa_back' && sofaAnchor) ? (sofaAnchor.backY + 0.35) : 3.35;
+        frG.position.set(ax, ay, zB + 0.09);
+        if (it.restingOn === 'sofa_back') frG.rotation.x = -0.09;
+        group.add(frG);
+      } else if (it.type === 'balloon') {
+        const bl = it.shape === 'round'
+          ? new THREE.Mesh(new THREE.SphereGeometry(0.72, 20, 18), new THREE.MeshStandardMaterial({ color: new THREE.Color(it.color || '#d93a6a'), roughness: 0.18, metalness: 0.32 }))
+          : makeHeartBalloonMesh(it.color || '#c7345a');
+        const bx = sofaAnchor ? Math.max(xL + 0.95, sofaAnchor.x - sofaAnchor.w / 2 - 0.85) : (it.x ?? -4.1);
+        const bz = sofaAnchor ? sofaAnchor.z + 0.25 : (it.z ?? -1.4);
+        bl.position.set(bx, 0.78, bz);
+        bl.rotation.set(0.18, 0.55, -0.34);
+        group.add(bl);
+      } else if (it.type === 'hanging_mobile') {
+        const mob = makeStarMobile(it.accentColor || '#3b82f6');
+        const mx = Math.max(-3.6, Math.min(3.8, it.x ?? 0.5));
+        const mz = zB + 1.05;
+        mob.position.set(mx, H - 1.75, mz);
+        group.add(mob);
+      } else if (it.type === 'coffee_table') {
+        const mT = new THREE.MeshStandardMaterial({ color: new THREE.Color(it.color || '#b88454'), roughness: 0.48 });
+        if (it.shape === 'round') {
+          const top = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.10, 24), mT); top.position.set(it.x ?? 0, 0.52, it.z ?? 1.0); top.castShadow = true; group.add(top);
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 0.48, 12), mT); leg.position.set(it.x ?? 0, 0.26, it.z ?? 1.0); group.add(leg);
+        } else {
+          box(2.1, 0.10, 1.15, mT, it.x ?? 0, 0.48, it.z ?? 1.1);
+          box(1.9, 0.42, 0.95, mT, it.x ?? 0, 0.22, it.z ?? 1.1);
+        }
+      } else if (it.type === 'tv_console') {
+        const mTv = new THREE.MeshStandardMaterial({ color: new THREE.Color(it.color || '#c59262'), roughness: 0.52 });
+        box(3.4, 0.68, 0.65, mTv, it.x ?? 0, 0.35, it.z ?? 3.4);
+        if (it.hasTv !== false) box(2.5, 1.4, 0.09, mMetal, it.x ?? 0, 1.48, it.z ?? 3.4);
+      } else if (it.type === 'potted_plant') {
+        const px = it.x ?? 4.2, pz = it.z ?? -2.4;
+        const h = it.size === 'small' ? 0.9 : 2.1;
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.24, 0.46, 14), new THREE.MeshStandardMaterial({ color: new THREE.Color(it.potColor || '#ece4d8'), roughness: 0.65 }));
+        pot.position.set(px, 0.23, pz); pot.castShadow = true; group.add(pot);
+        const tr = makeGardenTree(h, 'bonsai'); tr.position.set(px, 0.38, pz); group.add(tr);
+      } else if (it.type === 'floor_lamp') {
+        const lx = it.x ?? -4.1, lz = it.z ?? -3.2;
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 2.6, 10), mMetal);
+        pole.position.set(lx, 1.3, lz); group.add(pole);
+        const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 0.48, 16), new THREE.MeshStandardMaterial({ color: 0xfff5e0, emissive: 0xffd28a, emissiveIntensity: 0.78 }));
+        shade.position.set(lx, 2.68, lz); group.add(shade);
+        const lp = new THREE.PointLight(0xffd28a, 1.4, 9); lp.position.set(lx, 2.5, lz); group.add(lp);
+      } else if (it.type === 'desk') {
+        const mD = new THREE.MeshStandardMaterial({ color: new THREE.Color(it.color || '#c59262'), roughness: 0.48 });
+        box(2.6, 0.10, 1.1, mD, it.x ?? 2.6, 1.05, it.z ?? -3.4);
+        box(0.10, 1.05, 1.0, mD, (it.x ?? 2.6) - 1.15, 0.52, it.z ?? -3.4);
+        box(0.10, 1.05, 1.0, mD, (it.x ?? 2.6) + 1.15, 0.52, it.z ?? -3.4);
+      } else if (it.type === 'bookshelf' || it.type === 'wardrobe') {
+        const mC = new THREE.MeshStandardMaterial({ color: new THREE.Color(it.color || '#b88454'), roughness: 0.55 });
+        box(2.1, 3.2, 0.65, mC, it.x ?? 3.8, 1.6, zB + 0.42);
+      } else if (it.type === 'mirror') {
+        const mF = new THREE.MeshStandardMaterial({ color: new THREE.Color(it.color || '#c89b6e'), roughness: 0.45 });
+        box(1.18, 2.65, 0.09, mF, it.x ?? 4.2, 1.35, zB + 0.14);
+        const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.02, 2.48), new THREE.MeshStandardMaterial({ color: 0xe8f4ff, roughness: 0.06, metalness: 0.85 }));
+        glass.position.set(it.x ?? 4.2, 1.35, zB + 0.20); group.add(glass);
+      } else if (it.type === 'armchair') {
+        const mA = new THREE.MeshStandardMaterial({ color: new THREE.Color(it.color || '#e8dcd0'), roughness: 0.8 });
+        box(1.25, 0.56, 1.15, mA, it.x ?? -3.0, 0.34, it.z ?? 1.6);
+        box(1.25, 0.78, 0.24, mA, it.x ?? -3.0, 0.82, (it.z ?? 1.6) - 0.46);
+      } else if (it.type === 'dining_table') {
+        const mDt = new THREE.MeshStandardMaterial({ color: new THREE.Color(it.color || '#f4efe6'), roughness: 0.5 });
+        box(2.4, 0.10, 1.4, mDt, it.x ?? 2.0, 1.0, it.z ?? 0.8);
+        box(0.14, 0.98, 0.14, mDt, (it.x ?? 2.0) - 0.95, 0.49, (it.z ?? 0.8) - 0.5);
+        box(0.14, 0.98, 0.14, mDt, (it.x ?? 2.0) + 0.95, 0.49, (it.z ?? 0.8) - 0.5);
+        box(0.14, 0.98, 0.14, mDt, (it.x ?? 2.0) - 0.95, 0.49, (it.z ?? 0.8) + 0.5);
+        box(0.14, 0.98, 0.14, mDt, (it.x ?? 2.0) + 0.95, 0.49, (it.z ?? 0.8) + 0.5);
+      } else if (it.type === 'fireplace') {
+        box(2.4, 2.1, 0.75, new THREE.MeshStandardMaterial({ color: 0xf4efe8, roughness: 0.72 }), it.x ?? 0, 1.05, zB + 0.42);
+        const fire = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.58, 8), new THREE.MeshBasicMaterial({ color: 0xff8c2b }));
+        fire.position.set(it.x ?? 0, 0.42, zB + 0.65); group.add(fire);
+      } else if (it.type === 'side_table') {
+        const stM = new THREE.MeshStandardMaterial({ color: new THREE.Color(it.color || '#c59262'), roughness: 0.5 });
+        const top = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.08, 18), stM); top.position.set(it.x ?? -3.8, 0.68, it.z ?? -2.4); group.add(top);
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.12, 0.66, 10), stM); leg.position.set(it.x ?? -3.8, 0.33, it.z ?? -2.4); group.add(leg);
+      } else if (it.type === 'cat_tree') {
+        const ctM = new THREE.MeshStandardMaterial({ color: new THREE.Color(it.color || '#e5d5c3'), roughness: 0.85 });
+        box(0.9, 0.12, 0.9, ctM, it.x ?? 3.8, 0.08, it.z ?? 1.2);
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.4, 10), new THREE.MeshStandardMaterial({ color: 0xc2a27c, roughness: 0.9 }));
+        post.position.set(it.x ?? 3.8, 0.82, it.z ?? 1.2); group.add(post);
+        box(0.75, 0.12, 0.65, ctM, it.x ?? 3.8, 1.56, it.z ?? 1.2);
+      }
+    });
+
+    // 温暖室内顶光 + 柔和侧洗墙光
+    const mainWarm = new THREE.PointLight(0xffdfb0, 1.45, 22);
+    mainWarm.position.set(0.4, H - 0.7, -0.4); group.add(mainWarm);
+    const frontSoft = new THREE.PointLight(0xfff4e0, 0.72, 20);
+    frontSoft.position.set(-1.5, 4.2, 4.5); group.add(frontSoft);
+  }
+
   function rebuildRoomShell() {
     if (!gfx.roomGroup) return;
     while (gfx.roomGroup.children.length) gfx.roomGroup.remove(gfx.roomGroup.children[0]);
@@ -937,7 +1453,11 @@
     const bp = (arch === 'photo_blueprint' && bg.blueprint)
       ? bg.blueprint
       : makePresetBlueprint(arch, bg);
-    buildStudioBlueprintHouse(gfx.roomGroup, bp, wb);
+    if (bp.sceneKind === 'indoor_room') {
+      buildIndoorRoomDiorama(gfx.roomGroup, bp, wb);
+    } else {
+      buildStudioBlueprintHouse(gfx.roomGroup, bp, wb);
+    }
   }
 
   // ==================== 3D 选中脚下发光光圈 ====================
@@ -1095,8 +1615,12 @@
 
   function applyViewPreset(isInside) {
     insideView = !!isInside;
+    const isIndoor = getRoom()?.bg?.archType === 'photo_blueprint' && getRoom()?.bg?.blueprint?.sceneKind === 'indoor_room';
     if (insideView) {
-      gfx.target = { x: -0.6, y: 2.2, z: -1.4 }; gfx.radius = 6.4; gfx.theta = 0.25; gfx.phi = 1.36;
+      gfx.target = isIndoor ? { x: 0.4, y: 1.9, z: -2.4 } : { x: -0.6, y: 2.2, z: -1.4 };
+      gfx.radius = isIndoor ? 6.8 : 6.4; gfx.theta = 0.25; gfx.phi = 1.36;
+    } else if (isIndoor) {
+      gfx.target = { x: 0.1, y: 2.1, z: -0.3 }; gfx.radius = 18.6; gfx.theta = 0.56; gfx.phi = 1.07;
     } else {
       gfx.target = { x: 0, y: 2.1, z: 0.4 }; gfx.radius = 25.4; gfx.theta = 0.48; gfx.phi = 1.01;
     }
@@ -1308,14 +1832,15 @@
       if (bp.palette?.wall) room.bg.wallColor = bp.palette.wall;
       if (bp.palette?.floor) room.bg.floorColor = bp.palette.floor;
 
-      // 让小企鹅和小绵羊优雅站在新房子的庭院前排
-      const frontZ = bp.features?.hasPool ? 6.4 : 5.5;
+      // 根据室内/室外自动把企鹅和小羊放到舒适空旷的位置（绝不和沙发/气球/泳池重叠）
+      const isIndoor = bp.sceneKind === 'indoor_room';
+      const frontZ = isIndoor ? 2.8 : (bp.features?.hasPool ? 6.4 : 5.5);
       room.items.forEach(it => {
-        if (it.kind === 'duo_penguin') { it.x = -1.25; it.y = 0; it.z = frontZ; }
-        if (it.kind === 'duo_sheep') { it.x = 1.25; it.y = 0; it.z = frontZ; }
+        if (it.kind === 'duo_penguin') { it.x = isIndoor ? -1.5 : -1.25; it.y = 0; it.z = frontZ; }
+        if (it.kind === 'duo_sheep') { it.x = isIndoor ? 0.6 : 1.25; it.y = 0; it.z = frontZ; }
       });
 
-      const who = bridge() ? bridge().getMyName() : '小企鹅';
+      const who = bridge() ? bridge().getMyName() : '企鹅';
       addLog(`📸 ${who} 上传照片定制了【${bp.name}】`);
       syncHome();
       rebuildScene(true);
@@ -1339,7 +1864,7 @@
     try {
       const info = await processPhotoSimple(file, 640, 0.78);
       const imgId = await storeAndSyncImage(info.dataUrl);
-      const room = getRoom(), who = bridge() ? bridge().getMyName() : '小企鹅';
+      const room = getRoom(), who = bridge() ? bridge().getMyName() : '企鹅';
       const names = { standee: '3D照片立牌', wall_frame: '3D挂墙画框', cube: '3D旋转魔方', screen: '3D立体屏风' };
       const item = {
         id: uid('p3d_'), kind: 'photo3d', photoStyle, imgId, aspect: info.aspect,
@@ -1376,7 +1901,7 @@
       const m = (json?.choices?.[0]?.message?.content || '').match(/\[[\s\S]*\]/);
       if (!m) throw new Error('请换个可爱描述再试');
       const parts = JSON.parse(m[0]);
-      const room = getRoom(), who = bridge() ? bridge().getMyName() : '小企鹅';
+      const room = getRoom(), who = bridge() ? bridge().getMyName() : '企鹅';
       room.items.push({ id: uid('ai3d_'), kind: 'ai3d', name: prompt.slice(0, 16), parts: parts.slice(0, 18), x: +(Math.random() * 5 - 2.5).toFixed(2), y: 0, z: +(3.8 + Math.random() * 2.5).toFixed(2), scale: 1, rotY: 0 });
       addLog(`✨ ${who} 捏出了软萌 3D【${prompt.slice(0, 14)}】`);
       syncHome(); rebuildScene(true); renderHome();
@@ -1389,7 +1914,7 @@
 
   function addTextOrEmojiItem(rawText, style = 'neon') {
     const text = String(rawText || '').trim(); if (!text) return;
-    const room = getRoom(), who = bridge() ? bridge().getMyName() : '小企鹅';
+    const room = getRoom(), who = bridge() ? bridge().getMyName() : '企鹅';
     room.items.push({ id: uid('sg_'), kind: 'sign3d', name: text.slice(0, 14), text: text.slice(0, 16), textStyle: style, x: 0, y: 0, z: 6.2, scale: 1, rotY: 0 });
     addLog(`✍️ ${who} 摆上了 3D 灯牌「${text.slice(0, 14)}」`);
     syncHome(); rebuildScene(true); renderHome();
@@ -1588,8 +2113,8 @@
     });
     $('btnAddDuoBack')?.addEventListener('click', () => {
       const room = getRoom();
-      if (!room.items.some(x => x.kind === 'duo_penguin')) room.items.push({ id: 'duo_penguin', kind: 'duo_penguin', name: '小企鹅', x: -1.15, y: 0, z: 5.5, scale: 0.96, rotY: 0.25 });
-      if (!room.items.some(x => x.kind === 'duo_sheep')) room.items.push({ id: 'duo_sheep', kind: 'duo_sheep', name: '小绵羊', x: 1.15, y: 0, z: 5.5, scale: 0.96, rotY: -0.25 });
+      if (!room.items.some(x => x.kind === 'duo_penguin')) room.items.push({ id: 'duo_penguin', kind: 'duo_penguin', name: '企鹅', x: -1.15, y: 0, z: 5.5, scale: 0.96, rotY: 0.25 });
+      if (!room.items.some(x => x.kind === 'duo_sheep')) room.items.push({ id: 'duo_sheep', kind: 'duo_sheep', name: '小羊', x: 1.15, y: 0, z: 5.5, scale: 0.96, rotY: -0.25 });
       syncHome(); rebuildScene(true); renderHome();
     });
     $('btnDelRoom')?.addEventListener('click', () => {
