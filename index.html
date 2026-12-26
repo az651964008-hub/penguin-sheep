@@ -4,15 +4,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#eef7ff" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="企鹅与小羊" />
-  <meta name="description" content="企鹅与小羊双城情侣小屋V4：首页自动播黑胶音乐盒、微信同款20种状态、共同建设小家、懂我们的AI(共同记忆+企鹅/小羊各自私密军师)、大容量照片记忆自动翻页相框、晚霞潮汐云海彩虹预测。" />
+  <meta name="description" content="企鹅与小羊双城情侣小屋：首页黑胶音乐盒、微信同款20种状态、3D造梦小屋与拍照建3D房、懂我们的AI、大容量照片记忆、晚霞潮汐云海彩虹预测。" />
   <title>企鹅与小羊 · 双城情侣小屋</title>
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="icon-512.png" />
-  <link rel="manifest" href="manifest.json?v=17" />
-  <link rel="stylesheet" href="style.css?v=17" />
+  <link rel="manifest" href="manifest.json?v=18" />
+  <link rel="stylesheet" href="style.css?v=18" />
 </head>
 <body class="theme-clear-day">
   <div class="bg-canvas" id="bgCanvas">
@@ -109,10 +110,6 @@
           <!-- 实时同屏感知条：TA 此刻正在逛哪个页面 -->
           <div class="presence-bar" id="presenceBar" style="display:none">
             <span id="presenceText">💚 TA 此刻也在线</span>
-          </div>
-
-          <div class="avatar-action-bar">
-            <button type="button" class="avatar-mini-btn" id="btnQuickSetStatus">✨ 设微信状态</button>
           </div>
         </div>
 
@@ -212,7 +209,7 @@
         </div>
 
         <footer class="app-footer">
-          🐧 企鹅与小羊 🐑 · 双城情侣小屋 V17<br/>
+          🐧 企鹅与小羊 🐑 · 双城情侣小屋 V18<br/>
           <button type="button" class="footer-secret-link" id="btnFooterSecretPeriod">· 小羊私密手账 ·</button>
           <button type="button" class="footer-secret-link" id="btnForceUpdate">· 🔄 检查更新 ·</button>
         </footer>
@@ -238,6 +235,7 @@
             <div class="stage-3d-hud">
               <button type="button" id="btnToggleInside">🚶 走进屋内</button>
               <button type="button" id="btnToggle3DEdit">✋ 移动</button>
+              <button type="button" id="btnUndo3D" class="hud-undo-btn" title="暂无可撤回操作" disabled>↩️ 撤回</button>
               <button type="button" id="btnReset3DView" title="回正视角">🎯</button>
             </div>
             <!-- 极简半透明编辑浮条（支持一键上二楼露台/放回一楼） -->
@@ -332,13 +330,8 @@
               <label>🎨 墙面色 <input type="color" id="inpWallColor" value="#fff6ef" /></label>
               <label>🪵 地板色 <input type="color" id="inpFloorColor" value="#dfc0a0" /></label>
             </div>
-            <label class="auto-play-toggle" style="margin:10px 0">
-              <input type="checkbox" id="chkShowWeatherWin" checked />
-              <span>显示 3D 实时天气落地窗（窗外同步当地昼夜/下雨/晚霞）</span>
-            </label>
-            <div class="free-scene-btns">
-              <button type="button" class="primary-pill-btn" id="btnFurnishModern" style="flex:1.2;padding:9px;font-size:12px">🛋️ 一键精装现代3D客厅</button>
-              <button type="button" class="secondary-pill-btn" id="btnResetRoomBg" style="flex:1;padding:9px;font-size:12px">🏰 恢复大平层</button>
+            <div class="free-scene-btns" style="margin-top:10px">
+              <button type="button" class="secondary-pill-btn" id="btnResetRoomBg" style="flex:1;padding:9px;font-size:12px">🏰 恢复默认别墅</button>
               <button type="button" class="secondary-pill-btn" id="btnAddDuoBack" style="flex:1;padding:9px;font-size:12px">🐧🐑 召回企鹅小羊</button>
               <button type="button" class="secondary-pill-btn" id="btnDelRoom" style="display:none;padding:9px;font-size:12px;color:#e11d48;border-color:#fecdd3;background:#fff1f2">🗑️ 删房间</button>
             </div>
@@ -410,19 +403,21 @@
             <div class="card-title"><span class="title-ico">📸</span>共同的照片记忆</div>
             <span class="card-badge blue" id="photoCountBadge">共 0 张</span>
           </div>
-          <div class="note-compose">
+          <div class="photo-compose-box">
             <input type="text" id="inpPhotoCaption" maxlength="40" placeholder="给这一刻写句心情..." />
-            <label class="pc-upload-btn">
-              📷 拍照/选图（可多选）
-              <input type="file" id="inpPhotoFiles" accept="image/*" multiple hidden />
-            </label>
-            <select id="selPhotoTag" class="sel-photo-tag">
-              <option value="日常">日常</option>
-              <option value="晚霞">晚霞</option>
-              <option value="海边">海边</option>
-              <option value="美食">美食</option>
-              <option value="旅行">旅行</option>
-            </select>
+            <div class="photo-compose-row2">
+              <select id="selPhotoTag" class="sel-photo-tag">
+                <option value="日常">🏷️ 日常</option>
+                <option value="晚霞">🌇 晚霞</option>
+                <option value="海边">🌊 海边</option>
+                <option value="美食">🍜 美食</option>
+                <option value="旅行">✈️ 旅行</option>
+              </select>
+              <label class="pc-upload-btn">
+                📷 拍照 / 选图（可多选）
+                <input type="file" id="inpPhotoFiles" accept="image/*" multiple hidden />
+              </label>
+            </div>
           </div>
 
           <div class="photo-filter-bar" id="photoFilterBar">
@@ -1007,14 +1002,13 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="three.min.js?v=17"></script>
-  <script src="GLTFLoader.js?v=17"></script>
-  <script src="duo_3d_mascots.js?v=17"></script>
-  <script src="sync_engine.js?v=17"></script>
-  <script src="audio_studio.js?v=17"></script>
-  <script src="couple_plus.js?v=17"></script>
-  <script src="ai_companion.js?v=17"></script>
-  <script src="home_builder.js?v=17"></script>
-  <script src="app.js?v=17"></script>
+  <script src="three.min.js?v=18"></script>
+  <script src="duo_3d_mascots.js?v=18"></script>
+  <script src="sync_engine.js?v=18"></script>
+  <script src="audio_studio.js?v=18"></script>
+  <script src="couple_plus.js?v=18"></script>
+  <script src="ai_companion.js?v=18"></script>
+  <script src="home_builder.js?v=18"></script>
+  <script src="app.js?v=18"></script>
 </body>
 </html>

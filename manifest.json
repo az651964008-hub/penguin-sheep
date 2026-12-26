@@ -1,7 +1,7 @@
 {
   "name": "企鹅与小羊 · 双城情侣小屋",
   "short_name": "企鹅与小羊",
-  "description": "企鹅与小羊双城情侣小屋V4：首页自动播黑胶音乐盒、微信同款状态、共同建设小家、懂我们的AI、大容量照片记忆、晚霞潮汐云海彩虹预测",
+  "description": "企鹅与小羊双城情侣小屋：首页黑胶音乐盒、微信同款状态、3D造梦小屋与拍照建3D房、懂我们的AI、大容量照片记忆、晚霞潮汐云海彩虹预测",
   "start_url": "./index.html",
   "display": "standalone",
   "orientation": "portrait",

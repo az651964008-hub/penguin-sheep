@@ -608,8 +608,9 @@
 
     const bar = $('audioFloatBar');
     if (bar) {
-      const shouldShow = st.isMusicPlaying && !st.floatDismissed && st.activeTab !== 'viewCouple';
+      const shouldShow = st.isMusicPlaying && !st.floatDismissed && st.activeTab !== 'viewCouple' && st.activeTab !== 'viewAi';
       bar.classList.toggle('show', shouldShow);
+      document.body.classList.toggle('has-audio-float', shouldShow);
       if (shouldShow && $('audioFloatText')) $('audioFloatText').textContent = `🎵 ${cur ? cur.name : '音乐播放中'}`;
     }
   }

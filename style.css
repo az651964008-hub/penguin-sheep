@@ -229,13 +229,14 @@ body.theme-snow        { --bg-top: #e0f2fe; --bg-mid: #f8fafc; --bg-bot: #fff1f2
 /* 微信同款状态胶囊 */
 .wx-status-pill {
   margin-top: 5px;
-  display: inline-flex; align-items: center; gap: 4px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
   padding: 4px 10px; border-radius: 999px;
   border: 1px solid rgba(255,255,255,0.55);
   background: rgba(255,255,255,0.24);
   color: #fff; font-size: 11.5px; font-weight: 700; cursor: pointer;
-  max-width: 148px;
+  max-width: 148px; white-space: nowrap;
 }
+.wx-status-pill > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wx-status-pill:active { transform: scale(0.95); }
 .wx-status-pill.partner.liked {
   background: rgba(244, 114, 182, 0.38);
@@ -255,9 +256,9 @@ body.theme-snow        { --bg-top: #e0f2fe; --bg-mid: #f8fafc; --bg-bot: #fff1f2
   line-height: 1.45;
 }
 .wx-plus {
-  font-style: normal; font-size: 10px;
+  font-style: normal; font-size: 10px; flex-shrink: 0; white-space: nowrap;
   background: rgba(255,255,255,0.92); color: #db2777;
-  padding: 0 5px; border-radius: 999px; font-weight: 800;
+  padding: 1px 6px; border-radius: 999px; font-weight: 800;
 }
 .wx-like-cnt { font-style: normal; font-size: 11px; }
 .wx-status-note {
@@ -517,6 +518,14 @@ body.theme-snow        { --bg-top: #e0f2fe; --bg-mid: #f8fafc; --bg-bot: #fff1f2
 .food-tag { display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; border-radius: 999px; background: #eff6ff; border: 1px solid #bfdbfe; font-size: 12px; font-weight: 700; }
 .food-tag button { border: none; background: none; color: #e11d48; font-weight: 800; cursor: pointer; font-size: 14px; }
 
+.photo-compose-box { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.photo-compose-box input {
+  width: 100%; padding: 10px 13px; border-radius: 15px;
+  border: 1.5px solid #cbd5e1; background: #fff; font-size: 13px; outline: none;
+}
+.photo-compose-row2 { display: flex; gap: 8px; align-items: stretch; }
+.photo-compose-row2 .sel-photo-tag { flex: 0 0 auto; min-width: 96px; padding: 9px 10px; }
+.photo-compose-row2 .pc-upload-btn { flex: 1; justify-content: center; padding: 9px 12px; }
 .pc-upload-btn { display: inline-flex; align-items: center; padding: 0 13px; border-radius: 15px; background: linear-gradient(135deg, #3b82f6, #f472b6); color: #fff; font-size: 12.5px; font-weight: 800; cursor: pointer; flex-shrink: 0; }
 .postcard-gallery { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; }
 .postcard-item { background: #fff; border: 1.5px solid #dbeafe; border-radius: 16px; overflow: hidden; }
@@ -803,10 +812,11 @@ body.theme-snow        { --bg-top: #e0f2fe; --bg-mid: #f8fafc; --bg-bot: #fff1f2
 .period-actions { display: flex; gap: 8px; }
 
 .toast {
-  position: fixed; left: 50%; bottom: 86px; transform: translateX(-50%) translateY(16px);
+  position: fixed; left: 50%; top: calc(64px + env(safe-area-inset-top, 0px)); transform: translateX(-50%) translateY(-12px);
   background: rgba(30, 41, 59, 0.94); color: #fff; padding: 9px 18px;
   border-radius: 999px; font-size: 12.5px; font-weight: 600; text-align: center; max-width: 88%;
   opacity: 0; pointer-events: none; transition: all 0.25s ease; z-index: 2000;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.22);
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 .leaflet-control-attribution { font-size: 9px !important; }
@@ -1100,16 +1110,23 @@ body.home-immersive-lock { overflow: hidden !important; }
 .stage-3d { width: 100%; height: 100%; display: block; }
 .stage-3d canvas { display: block; width: 100% !important; height: 100% !important; }
 .stage-3d-hud {
-  position: absolute; left: 10px; bottom: 10px; z-index: 15;
-  display: flex; gap: 6px;
+  position: absolute; left: 8px; right: 8px; bottom: 10px; z-index: 15;
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
 }
 .stage-3d-hud button {
-  border: 1px solid rgba(255,255,255,0.75); background: rgba(255,255,255,0.82);
+  border: 1px solid rgba(255,255,255,0.75); background: rgba(255,255,255,0.86);
   backdrop-filter: blur(8px); color: #334155; font-size: 11.5px; font-weight: 800;
-  padding: 5px 11px; border-radius: 999px; cursor: pointer;
+  padding: 5px 10px; border-radius: 999px; cursor: pointer; white-space: nowrap;
   box-shadow: 0 3px 10px rgba(15,23,42,0.14);
+  transition: opacity 0.18s ease, transform 0.15s ease;
 }
+.stage-3d-hud button:active:not(:disabled) { transform: scale(0.94); }
 .stage-3d-hud button.active-edit { background: linear-gradient(135deg, #3b82f6, #ec4899); color: #fff; border-color: transparent; }
+.stage-3d-hud button.hud-undo-btn:not(:disabled) {
+  background: rgba(255, 241, 242, 0.94); color: #be185d; border-color: rgba(244, 114, 182, 0.55);
+}
+.stage-3d-hud button:disabled { opacity: 0.42; cursor: not-allowed; box-shadow: none; }
+#btnReset3DView { margin-left: auto; }
 
 .home-edit-dock {
   position: absolute; left: 8px; right: 8px; bottom: 44px; z-index: 20;
@@ -1197,14 +1214,29 @@ body.home-immersive-lock { overflow: hidden !important; }
 @keyframes heartRipple { 0% { transform: scale(0.95); opacity: 0.7; } 100% { transform: scale(1.42); opacity: 0; } }
 .db-svg canvas { display: block; width: 112px !important; height: 112px !important; filter: drop-shadow(0 6px 12px rgba(30,41,59,0.16)); }
 
-/* 5 种真实异形 3D 户型切换胶囊 */
-.arch-chips-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+/* 4 种精雕 3D 户型切换（2x2 网格，窄屏零溢出无需盲滑） */
+.arch-chips-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding-bottom: 2px; }
 .arch-chips-row button {
-  flex: 0 0 auto; padding: 6px 11px; border-radius: 999px;
+  width: 100%; padding: 7px 8px; border-radius: 14px; text-align: center;
   border: 1.5px solid #bfdbfe; background: #fff; color: var(--text-sub);
-  font-size: 11.5px; font-weight: 800; cursor: pointer;
+  font-size: 11.5px; font-weight: 800; cursor: pointer; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
 }
 .arch-chips-row button.active { background: linear-gradient(135deg, #3b82f6, #f472b6); color: #fff; border-color: transparent; }
+
+/* 3D 别墅卡片头单行防断字 */
+.free-home-card .card-head { gap: 6px; }
+.free-home-card .card-title { min-width: 0; flex: 1; }
+.free-home-card #homeTitleText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.free-home-card #homeItemCount,
+.free-home-card #btnHomeFullscreen,
+.free-home-card #btnRenameHome { white-space: nowrap; flex-shrink: 0; }
+.free-home-card #homeItemCount { font-size: 10.5px; padding: 3px 8px; }
+.free-home-card #btnHomeFullscreen { font-size: 11px; padding: 4px 8px; }
+.free-home-card #btnRenameHome { padding: 4px 7px; }
+
+/* 有悬浮音频条时底部留出呼吸空间，避免遮挡最底卡片操作键 */
+body.has-audio-float .main-content { padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + 68px); }
 
 /* #7 「懂我们」微信级极简单行顶栏 + 隐藏难看滚动条 + 85%屏幕超大聊天框！ */
 #viewAi.active {

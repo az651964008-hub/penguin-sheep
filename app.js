@@ -1433,7 +1433,7 @@
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (!swReloading) { swReloading = true; location.reload(); }
       });
-      navigator.serviceWorker.register('sw.js?v=14').then(reg => reg.update()).catch(() => {});
+      navigator.serviceWorker.register('sw.js?v=18').then(reg => reg.update()).catch(() => {});
     }
     await Promise.all([refreshData(), fetchPartnerWeather()]);
     startCoupleSync();

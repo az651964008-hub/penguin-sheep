@@ -173,6 +173,8 @@
   let isGenerating = false;
   let isBuildingPhoto3D = false;
   let lastSceneSig = '';
+  const MAX_UNDO_STEPS = 25;
+  const undoStack = []; // [{ label, activeRoomId, rooms }]
 
   const imgCache = new Map();
   const imgFetching = new Set();
@@ -225,6 +227,49 @@
 
   function addLog(text) { st.logs.unshift({ id: uid('lg_'), text, ts: Date.now() }); st.logs = st.logs.slice(0, 20); }
   function syncHome() { const r = getRoom(); if (r) r.updatedAt = Date.now(); save(); bridge()?.publish('home_3d_sync', { snapshot: st }); }
+
+  // ==================== ↩️ 多步撤回栈（最多保留 25 步，覆盖换房型/拍照建房/加删改拖/调色/建删房） ====================
+  function cloneRoomsSnapshot() {
+    return JSON.parse(JSON.stringify(st.rooms));
+  }
+  function pushUndo(label = '修改小屋', preRooms = null, preActiveId = null) {
+    undoStack.push({
+      label,
+      activeRoomId: preActiveId || st.activeRoomId,
+      rooms: preRooms || cloneRoomsSnapshot(),
+    });
+    if (undoStack.length > MAX_UNDO_STEPS) undoStack.shift();
+    updateUndoButton();
+  }
+  function updateUndoButton() {
+    const btn = $('btnUndo3D');
+    if (!btn) return;
+    const n = undoStack.length;
+    btn.disabled = n === 0;
+    btn.title = n ? `撤回「${undoStack[n - 1].label}」(可撤回 ${n} 步)` : '暂无可撤回操作';
+    btn.textContent = n ? `↩️ 撤回(${n})` : '↩️ 撤回';
+  }
+  function undoLastAction() {
+    if (!undoStack.length) {
+      bridge()?.toast('已经回到最初状态，没有可撤回的步骤啦~');
+      return false;
+    }
+    const snap = undoStack.pop();
+    const now = Date.now();
+    st.rooms = snap.rooms;
+    st.rooms.forEach(r => { r.updatedAt = now; });
+    st.activeRoomId = st.rooms.some(r => r.id === snap.activeRoomId) ? snap.activeRoomId : st.rooms[0].id;
+    const curRoom = getRoom();
+    if (selectedId && !curRoom.items.some(x => x.id === selectedId)) selectedId = null;
+    addLog(`↩️ 撤回了「${snap.label}」`);
+    syncHome();
+    rebuildScene(true);
+    applyViewPreset(insideView);
+    renderHome();
+    updateUndoButton();
+    bridge()?.toast(`↩️ 已撤回「${snap.label}」并同步给 TA`);
+    return true;
+  }
 
   // ==================== IndexedDB（照片摆件缓存） ====================
   function openIdb(name, store) {
@@ -1712,6 +1757,7 @@
   function bind3DGestures(canvas) {
     const pointers = new Map();
     let mode = 'none', dragItemId = null, lastX = 0, lastY = 0, lastPinchDist = 0;
+    let dragPreRooms = null, dragStartPos = null, dragItemName = '';
 
     const pointerToNdc = e => {
       const rect = canvas.getBoundingClientRect();
@@ -1736,7 +1782,13 @@
       lastX = e.clientX; lastY = e.clientY;
       if (editMode && !document.querySelector('.free-home-card.grand-landscape')) {
         const hitId = pickItemAt(e);
-        if (hitId) { selectedId = hitId; dragItemId = hitId; mode = 'drag_item'; updateSelectionRing(); renderEditDock(); return; }
+        if (hitId) {
+          const hitIt = getRoom().items.find(x => x.id === hitId);
+          dragPreRooms = cloneRoomsSnapshot();
+          dragStartPos = hitIt ? { x: hitIt.x, z: hitIt.z } : null;
+          dragItemName = hitIt?.name || '摆件';
+          selectedId = hitId; dragItemId = hitId; mode = 'drag_item'; updateSelectionRing(); renderEditDock(); return;
+        }
       }
       mode = 'orbit';
     });
@@ -1778,7 +1830,13 @@
 
     const onUp = e => {
       pointers.delete(e.pointerId);
-      if (mode === 'drag_item' && dragItemId) syncHome();
+      if (mode === 'drag_item' && dragItemId) {
+        const curIt = getRoom().items.find(x => x.id === dragItemId);
+        const moved = curIt && dragStartPos && (Math.abs((curIt.x || 0) - (dragStartPos.x || 0)) > 0.04 || Math.abs((curIt.z || 0) - (dragStartPos.z || 0)) > 0.04);
+        if (moved && dragPreRooms) pushUndo(`移动「${dragItemName}」`, dragPreRooms);
+        dragPreRooms = null; dragStartPos = null;
+        if (moved) syncHome();
+      }
       if (pointers.size === 0) { mode = 'none'; dragItemId = null; }
     };
     canvas.addEventListener('pointerup', onUp);
@@ -1825,6 +1883,7 @@
 
       setPhoto3DProgress('🏗️ 2/2 正在用高精度 3D 建筑引擎精雕建造并同步给 TA...', true);
       const bp = json.blueprint;
+      pushUndo(`拍照建3D房「${bp.name || '新小屋'}」`);
       const room = getRoom();
       room.name = bp.name || room.name;
       room.bg.archType = 'photo_blueprint';
@@ -1871,6 +1930,7 @@
         name: names[photoStyle] || '3D照片摆件',
         x: +(Math.random() * 5 - 2.5).toFixed(2), y: 0, z: +(3.6 + Math.random() * 2.5).toFixed(2), scale: 1, rotY: 0,
       };
+      pushUndo(`放入「${item.name}」`);
       room.items.push(item);
       addLog(`🖼️ ${who} 放入了【${item.name}】`);
       syncHome(); rebuildScene(true); renderHome();
@@ -1902,6 +1962,7 @@
       if (!m) throw new Error('请换个可爱描述再试');
       const parts = JSON.parse(m[0]);
       const room = getRoom(), who = bridge() ? bridge().getMyName() : '企鹅';
+      pushUndo(`AI造3D「${prompt.slice(0, 12)}」`);
       room.items.push({ id: uid('ai3d_'), kind: 'ai3d', name: prompt.slice(0, 16), parts: parts.slice(0, 18), x: +(Math.random() * 5 - 2.5).toFixed(2), y: 0, z: +(3.8 + Math.random() * 2.5).toFixed(2), scale: 1, rotY: 0 });
       addLog(`✨ ${who} 捏出了软萌 3D【${prompt.slice(0, 14)}】`);
       syncHome(); rebuildScene(true); renderHome();
@@ -1915,6 +1976,7 @@
   function addTextOrEmojiItem(rawText, style = 'neon') {
     const text = String(rawText || '').trim(); if (!text) return;
     const room = getRoom(), who = bridge() ? bridge().getMyName() : '企鹅';
+    pushUndo(`放入灯牌「${text.slice(0, 10)}」`);
     room.items.push({ id: uid('sg_'), kind: 'sign3d', name: text.slice(0, 14), text: text.slice(0, 16), textStyle: style, x: 0, y: 0, z: 6.2, scale: 1, rotY: 0 });
     addLog(`✍️ ${who} 摆上了 3D 灯牌「${text.slice(0, 14)}」`);
     syncHome(); rebuildScene(true); renderHome();
@@ -1950,6 +2012,7 @@
       if (!name || !name.trim()) return;
       const archGuess = name.includes('海') ? 'bay_sea' : (name.includes('木') || name.includes('阁') ? 'attic_cabin' : 'courtyard_villa');
       const nr = makeDefaultRoom(name.trim().slice(0, 14), uid('rm3d_'), archGuess);
+      pushUndo(`新建3D房「${nr.name}」`);
       st.rooms.push(nr); st.activeRoomId = nr.id; selectedId = null;
       addLog(`🚪 建造了新 3D 别墅【${nr.name}】`);
       syncHome(); rebuildScene(true); renderHome();
@@ -1977,7 +2040,7 @@
     if ($('inpFloorColor')) $('inpFloorColor').value = room.bg?.floorColor || '#e2c7a4';
     if ($('btnDelRoom')) $('btnDelRoom').style.display = st.rooms.length > 1 ? 'inline-flex' : 'none';
 
-    renderRoomTabs(); renderArchChips(); renderEditDock(); renderAiQuotaBadge();
+    renderRoomTabs(); renderArchChips(); renderEditDock(); renderAiQuotaBadge(); updateUndoButton();
     setTimeout(resize3D, 40);
 
     const logHost = $('homeLogList');
@@ -2012,29 +2075,33 @@
 
     $('btnToggle3DEdit')?.addEventListener('click', () => { editMode = !editMode; if (!editMode) selectedId = null; renderHome(); });
     $('btnToggleInside')?.addEventListener('click', () => applyViewPreset(!insideView));
+    $('btnUndo3D')?.addEventListener('click', undoLastAction);
     $('btnReset3DView')?.addEventListener('click', () => applyViewPreset(false));
 
     $('archStyleChips')?.querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => {
       const room = getRoom();
+      if (room.bg.archType === btn.dataset.arch && !room.bg.blueprint) return;
+      pushUndo(`切换房型「${ARCH_NAMES[btn.dataset.arch] || btn.dataset.arch}」`);
       room.bg.archType = btn.dataset.arch;
       room.bg.blueprint = null;
-      syncHome(); rebuildScene(true); renderHome();
+      syncHome(); rebuildScene(true); applyViewPreset(false); renderHome();
       bridge()?.toast(`🏡 已切换为【${ARCH_NAMES[btn.dataset.arch]}】！`);
     }));
 
-    const modifySel = fn => {
+    const modifySel = (label, fn) => {
       const room = getRoom(), it = room.items.find(x => x.id === selectedId);
       if (!it) return;
+      pushUndo(`${label}「${it.name}」`);
       fn(it, room); syncHome(); rebuildScene(true); renderEditDock();
     };
-    $('btn3dFloor')?.addEventListener('click', () => modifySel(it => {
+    $('btn3dFloor')?.addEventListener('click', () => modifySel('换楼层', it => {
       if ((it.y || 0) > 1.5) { it.y = 0; it.z = Math.max(3.5, it.z || 4.8); }
       else { it.y = 3.4; it.x = Math.max(-4.5, Math.min(4.5, it.x || 0)); it.z = Math.max(-4.5, Math.min(2.2, it.z || -1.2)); }
     }));
-    $('btn3dSmaller')?.addEventListener('click', () => modifySel(it => { it.scale = Math.max(0.45, +((it.scale || 1) - 0.15).toFixed(2)); }));
-    $('btn3dBigger')?.addEventListener('click', () => modifySel(it => { it.scale = Math.min(2.4, +((it.scale || 1) + 0.15).toFixed(2)); }));
-    $('btn3dRot')?.addEventListener('click', () => modifySel(it => { it.rotY = +(((it.rotY || 0) + Math.PI / 4) % (Math.PI * 2)).toFixed(2); }));
-    $('btn3dDel')?.addEventListener('click', () => { modifySel((it, room) => { room.items = room.items.filter(x => x.id !== it.id); selectedId = null; }); renderHome(); });
+    $('btn3dSmaller')?.addEventListener('click', () => modifySel('缩小', it => { it.scale = Math.max(0.45, +((it.scale || 1) - 0.15).toFixed(2)); }));
+    $('btn3dBigger')?.addEventListener('click', () => modifySel('放大', it => { it.scale = Math.min(2.4, +((it.scale || 1) + 0.15).toFixed(2)); }));
+    $('btn3dRot')?.addEventListener('click', () => modifySel('旋转', it => { it.rotY = +(((it.rotY || 0) + Math.PI / 4) % (Math.PI * 2)).toFixed(2); }));
+    $('btn3dDel')?.addEventListener('click', () => { modifySel('删除', (it, room) => { room.items = room.items.filter(x => x.id !== it.id); selectedId = null; }); renderHome(); });
     $('btn3dDone')?.addEventListener('click', () => { editMode = false; selectedId = null; renderHome(); });
 
     $('btnHomeFullscreen')?.addEventListener('click', () => {
@@ -2057,7 +2124,11 @@
     $('btnRenameHome')?.addEventListener('click', () => {
       const room = getRoom();
       const next = prompt('给这个 3D 别墅起个名字：', room.name);
-      if (next && next.trim()) { room.name = next.trim().slice(0, 16); syncHome(); renderHome(); }
+      if (next && next.trim() && next.trim() !== room.name) {
+        pushUndo('重命名小屋');
+        room.name = next.trim().slice(0, 16);
+        syncHome(); renderHome();
+      }
     });
 
     $('homeToolTabs')?.querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => {
@@ -2094,11 +2165,20 @@
 
     const updateColors = () => {
       const room = getRoom();
-      room.bg.wallColor = $('inpWallColor')?.value || '#fbf6ef';
-      room.bg.floorColor = $('inpFloorColor')?.value || '#e2c7a4';
+      const nextWall = $('inpWallColor')?.value || '#fbf6ef';
+      const nextFloor = $('inpFloorColor')?.value || '#e2c7a4';
+      if (nextWall === room.bg.wallColor && nextFloor === room.bg.floorColor) return;
+      pushUndo('调整墙面/地板配色');
+      room.bg.wallColor = nextWall;
+      room.bg.floorColor = nextFloor;
       if (room.bg.blueprint?.palette) {
         room.bg.blueprint.palette.wall = room.bg.wallColor;
         room.bg.blueprint.palette.floor = room.bg.floorColor;
+      }
+      if (room.bg.blueprint?.indoor) {
+        room.bg.blueprint.indoor.wallLeft = room.bg.wallColor;
+        room.bg.blueprint.indoor.wallBack = room.bg.wallColor;
+        room.bg.blueprint.indoor.floor = room.bg.floorColor;
       }
       syncHome(); rebuildScene(true);
     };
@@ -2107,20 +2187,30 @@
 
     $('btnResetRoomBg')?.addEventListener('click', () => {
       const room = getRoom();
+      pushUndo('恢复默认别墅');
       room.bg = { archType: 'courtyard_villa', wallColor: '#fbf6ef', floorColor: '#e2c7a4', ambientTint: '#ffdfb0', showWindow: true, blueprint: null };
       syncHome(); rebuildScene(true); applyViewPreset(false); renderHome();
       bridge()?.toast('🏡 已恢复电影级庭院双层 3D 别墅');
     });
     $('btnAddDuoBack')?.addEventListener('click', () => {
       const room = getRoom();
-      if (!room.items.some(x => x.kind === 'duo_penguin')) room.items.push({ id: 'duo_penguin', kind: 'duo_penguin', name: '企鹅', x: -1.15, y: 0, z: 5.5, scale: 0.96, rotY: 0.25 });
-      if (!room.items.some(x => x.kind === 'duo_sheep')) room.items.push({ id: 'duo_sheep', kind: 'duo_sheep', name: '小羊', x: 1.15, y: 0, z: 5.5, scale: 0.96, rotY: -0.25 });
+      pushUndo('召回企鹅小羊');
+      const isIndoor = room.bg?.archType === 'photo_blueprint' && room.bg?.blueprint?.sceneKind === 'indoor_room';
+      const fz = isIndoor ? 2.8 : 5.5;
+      const p = room.items.find(x => x.kind === 'duo_penguin');
+      if (p) { p.x = isIndoor ? -1.5 : -1.15; p.y = 0; p.z = fz; p.rotY = 0.25; }
+      else room.items.push({ id: 'duo_penguin', kind: 'duo_penguin', name: '企鹅', x: isIndoor ? -1.5 : -1.15, y: 0, z: fz, scale: 0.96, rotY: 0.25 });
+      const s = room.items.find(x => x.kind === 'duo_sheep');
+      if (s) { s.x = isIndoor ? 0.6 : 1.15; s.y = 0; s.z = fz; s.rotY = -0.25; }
+      else room.items.push({ id: 'duo_sheep', kind: 'duo_sheep', name: '小羊', x: isIndoor ? 0.6 : 1.15, y: 0, z: fz, scale: 0.96, rotY: -0.25 });
       syncHome(); rebuildScene(true); renderHome();
+      bridge()?.toast('🐧🐑 企鹅和小羊已经回到前院/客厅啦！');
     });
     $('btnDelRoom')?.addEventListener('click', () => {
       if (st.rooms.length <= 1) return;
       const room = getRoom();
       if (!confirm(`确定删除 3D 房子「${room.name}」吗？`)) return;
+      pushUndo(`删除房间「${room.name}」`);
       st.rooms = st.rooms.filter(r => r.id !== room.id); st.activeRoomId = st.rooms[0].id;
       selectedId = null; syncHome(); rebuildScene(true); renderHome();
     });
@@ -2129,9 +2219,19 @@
   window.BunnyHome = {
     init: initHome,
     render: renderHome,
+    undo: undoLastAction,
+    getUndoCount: () => undoStack.length,
     refreshGrowth: () => rebuildScene(true),
     createAiItem,
-    createAiScene: () => {},
+    createAiScene: prompt => {
+      const p = String(prompt || '');
+      const room = getRoom();
+      const arch = /海|泳池|玻璃|海景|沙滩/.test(p) ? 'bay_sea' : (/木|阁楼|森林|雪|山|壁炉/.test(p) ? 'attic_cabin' : (/复式|现代|loft|极简/i.test(p) ? 'loft_duplex' : 'courtyard_villa'));
+      pushUndo(`AI切换场景「${p.slice(0, 10) || ARCH_NAMES[arch]}」`);
+      room.bg.archType = arch;
+      room.bg.blueprint = null;
+      syncHome(); rebuildScene(true); applyViewPreset(false); renderHome();
+    },
     addTextOrEmojiItem,
     applyRemoteEvent,
     exportSnapshot: () => st,
@@ -2140,10 +2240,11 @@
     _debugSetCam: (theta, phi, radius) => { gfx.theta = theta; gfx.phi = phi; gfx.radius = radius; updateCameraPosition(); },
     _debugApplyBlueprint: bp => {
       const room = getRoom();
+      pushUndo(`拍照建3D房「${bp.name || '新小屋'}」`);
       room.name = bp.name || room.name;
       room.bg.archType = 'photo_blueprint';
       room.bg.blueprint = bp;
-      rebuildScene(true); renderHome();
+      rebuildScene(true); applyViewPreset(false); renderHome();
     },
   };
 })();
