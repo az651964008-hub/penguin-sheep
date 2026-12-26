@@ -21,13 +21,14 @@
   const GLB_DB = 'penguin_sheep_glb_v1';
   const GLB_STORE = 'models';
   const DEFAULT_AI_PROXY = 'https://penguin-sheep-2423.netlify.app/.netlify/functions/ai-chat';
+  const PHOTO_TO_3D_PROXY = 'https://penguin-sheep-2423.netlify.app/.netlify/functions/photo-to-3d';
 
   const ARCH_NAMES = {
     courtyard_villa: '🌿 庭院双层别墅',
     loft_duplex: '🏢 极简复式 Loft',
     bay_sea: '🌊 弧形海景玻璃房',
     attic_cabin: '🏡 尖顶木屋阁楼',
-    custom_glb: '📦 导入的真3D模型',
+    custom_glb: '📸 照片生成的 3D 房子',
   };
 
   function makeDefaultRoom(name = '庭院双层梦想别墅', id = 'rm3d_main', archType = 'courtyard_villa') {
@@ -492,12 +493,23 @@
   }
 
   function loadCustomGlbIntoGroup(group, glbId, chunks) {
+    // 精美微缩木框庭院草坪底座，让照片生成的真 3D 房子像高端微缩建筑模型一样稳稳落地，企鹅与小羊可站在屋前互动
+    const rimMat = new THREE.MeshStandardMaterial({ color: 0xc28a56, roughness: 0.6 });
+    const lawnMat = new THREE.MeshStandardMaterial({ color: 0x9fc47e, roughness: 0.9 });
+    const pathMat = new THREE.MeshStandardMaterial({ color: 0xede3d5, roughness: 0.85 });
+    const baseRim = new THREE.Mesh(new THREE.BoxGeometry(19.2, 0.56, 17.6), rimMat);
+    baseRim.position.y = -0.30; baseRim.receiveShadow = true; group.add(baseRim);
+    const lawn = new THREE.Mesh(new THREE.BoxGeometry(18.5, 0.14, 16.9), lawnMat);
+    lawn.position.y = -0.05; lawn.receiveShadow = true; group.add(lawn);
+    const courtyardPad = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 7.4, 0.06, 40), pathMat);
+    courtyardPad.position.set(0, 0.02, 0.4); courtyardPad.receiveShadow = true; group.add(courtyardPad);
+
+    const fillL = new THREE.PointLight(0xfff5e4, 0.85, 36); fillL.position.set(8, 10, 9); group.add(fillL);
+    const fillR = new THREE.PointLight(0xe0f2fe, 0.65, 34); fillR.position.set(-9, 8, 7); group.add(fillR);
+
     const buf = glbCache.get(glbId);
     if (!buf) {
       ensureGlbLoaded(glbId, chunks);
-      // 占位底盘
-      const pad = new THREE.Mesh(new THREE.CylinderGeometry(7, 7.2, 0.35, 32), new THREE.MeshStandardMaterial({ color: 0xe2d5c8 }));
-      pad.position.y = -0.18; group.add(pad);
       return;
     }
     if (!THREE.GLTFLoader) return;
@@ -509,13 +521,24 @@
       const size = new THREE.Vector3(); box.getSize(size);
       const center = new THREE.Vector3(); box.getCenter(center);
       const maxDim = Math.max(0.01, size.x, size.y, size.z);
-      const sc = 16.5 / maxDim;
+      const sc = 13.8 / maxDim;
       model.scale.setScalar(sc);
-      model.position.set(-center.x * sc, -box.min.y * sc, -center.z * sc);
-      model.traverse(n => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
+      model.position.set(-center.x * sc, -box.min.y * sc + 0.05, -center.z * sc - 0.6);
+      model.traverse(n => {
+        if (n.isMesh) {
+          n.castShadow = true;
+          n.receiveShadow = true;
+          const mats = Array.isArray(n.material) ? n.material : [n.material];
+          mats.forEach(m => {
+            if (!m) return;
+            if (typeof m.metalness === 'number') m.metalness = Math.min(m.metalness, 0.18);
+            if (typeof m.roughness === 'number') m.roughness = Math.max(0.38, m.roughness);
+          });
+        }
+      });
       group.add(model);
     }, () => {
-      bridge()?.toast('⚠️ .glb 3D 模型解析失败，请确认是标准 GLB 格式');
+      bridge()?.toast('⚠️ 3D 房子载入失败，请换一张清晰正面的房子照片重试');
     });
   }
 
@@ -852,23 +875,91 @@
     }, { passive: false });
   }
 
-  // ==================== 📦 直接导入真实 .GLB 三维别墅模型（并分片双人同步！） ====================
-  async function importGlbHouse(file) {
-    if (!file) return;
-    if (file.size > 30 * 1024 * 1024) { bridge()?.toast('GLB 模型超过 30MB，请适当减面后再导入'); return; }
+  // ==================== 📸 仅上传一张照片 → 云端 AI 自动建真实 360° 全彩 3D 房子（双人自动同步！） ====================
+  let isBuildingPhoto3D = false;
+
+  function setPhoto3DProgress(text, busy = true) {
+    const stEl = $('photo3dStatus');
+    const lbl = $('lblPhotoTo3D');
+    if (stEl) {
+      stEl.style.display = text ? 'block' : 'none';
+      stEl.textContent = text || '';
+    }
+    if (lbl) {
+      lbl.classList.toggle('is-busy', !!busy);
+      lbl.style.pointerEvents = busy ? 'none' : '';
+      lbl.style.opacity = busy ? '0.68' : '';
+    }
+  }
+
+  async function postPhoto3D(payload) {
+    const r = await fetch(PHOTO_TO_3D_PROXY, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const txt = await r.text();
+    let j = null;
+    try { j = JSON.parse(txt); } catch {}
+    if (!r.ok || !j) throw new Error(j?.error || `云端建模服务响应异常 (${r.status})`);
+    return j;
+  }
+
+  async function buildReal3DHouseFromPhoto(file) {
+    if (!file || isBuildingPhoto3D) return;
+    isBuildingPhoto3D = true;
     try {
-      bridge()?.toast('📦 正在加载你的真实 3D 模型...');
-      const buffer = await file.arrayBuffer();
+      setPhoto3DProgress('🎨 1/3 正在智能识别照片中的建筑轮廓与抠图...', true);
+      const imgInfo = await processPhotoSimple(file, 768, 0.90);
+      const mimeMatch = imgInfo.dataUrl.match(/^data:([^;]+);base64,/);
+      const mimeType = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+
+      let glbUrl = '';
+      // 主引擎：Stability AI Stable Fast 3D（全彩 PBR 真实 3D 建模，约 6~9 秒）
+      const p1 = await postPhoto3D({ action: 'sf3d_prepare', imageBase64: imgInfo.dataUrl, mimeType });
+      if (p1.ok && p1.sessionHash && p1.fileObj) {
+        setPhoto3DProgress('🏗️ 2/3 AI 正在把你的照片重塑成 360° 立体 3D 房子与贴图...', true);
+        const p2 = await postPhoto3D({ action: 'sf3d_run', sessionHash: p1.sessionHash, fileObj: p1.fileObj });
+        if (p2.ok && p2.glbUrl) glbUrl = p2.glbUrl;
+      }
+
+      // 备用引擎：如果主 GPU 引擎短暂排队，自动无缝切到备用 AI 3D 建模引擎
+      if (!glbUrl) {
+        setPhoto3DProgress('🔄 主引擎排队中，自动切换备用 AI 3D 建模引擎...', true);
+        const pf = await postPhoto3D({ action: 'frogleo_gen', imageBase64: imgInfo.dataUrl, mimeType });
+        if (pf.ok && pf.glbUrl) glbUrl = pf.glbUrl;
+        else throw new Error(pf.error || p1.error || '云端 3D 算力暂时繁忙，请过几秒再试一次');
+      }
+
+      setPhoto3DProgress('✨ 3/3 正在载入你的专属真 3D 房子并同步给 TA...', true);
+      const dlRes = await fetch(PHOTO_TO_3D_PROXY, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'download', url: glbUrl }),
+      });
+      if (!dlRes.ok) throw new Error('3D 模型下载失败，请重试');
+      const buffer = await dlRes.arrayBuffer();
+      if (!buffer || buffer.byteLength < 256) throw new Error('生成的 3D 数据不完整，请重试');
+
       const glbId = uid('glb_');
       await saveGlbLocal(glbId, buffer);
       const room = getRoom();
       room.bg.archType = 'custom_glb';
       room.bg.glbId = glbId;
       room.bg.glbChunks = 0;
+      // 把企鹅和小羊轻柔请到新房子前面的庭院草坪上，避免被挡在房子里面
+      room.items.forEach(it => {
+        if (it.kind === 'duo_penguin') { it.x = -2.2; it.y = 0; it.z = 6.2; }
+        if (it.kind === 'duo_sheep') { it.x = 2.2; it.y = 0; it.z = 6.2; }
+      });
+      const who = bridge() ? bridge().getMyName() : '小企鹅';
+      addLog(`📸 ${who} 上传照片，AI 自动建好了专属 3D 房子`);
       rebuildScene(true);
+      applyViewPreset(false);
       renderHome();
-      bridge()?.hearts(12, ['📦', '🏰', '✨']);
-      bridge()?.toast('✨ 真实 3D 模型已导入！正在后台同步给 TA...');
+      bridge()?.hearts(16, ['📸', '🏡', '✨', '💕']);
+      bridge()?.toast('🎉 照片已自动变成真实 360° 3D 房子！手指拖动可全角度旋转查看');
+      setPhoto3DProgress('✅ 3D 房子已生成！正在后台自动同步给 TA...', false);
 
       if (window.BunnySync?.isConnected?.()) {
         const info = await window.BunnySync.uploadBinaryChunked('glb_' + glbId, buffer);
@@ -876,10 +967,20 @@
           room.bg.glbChunks = info.totalChunks;
           room.bg.glbRoomHash = window.BunnySync.getRoomHash();
           syncHome();
-          bridge()?.toast('☁️ 真实 3D 别墅已同步给 TA！');
+          setPhoto3DProgress('☁️ 专属照片 3D 房子已双人同步完成！', false);
+          setTimeout(() => setPhoto3DProgress('', false), 3500);
         }
+      } else {
+        setTimeout(() => setPhoto3DProgress('', false), 3500);
       }
-    } catch { bridge()?.toast('⚠️ 3D 模型加载失败，请确认是 .glb 格式'); }
+    } catch (err) {
+      setPhoto3DProgress('', false);
+      bridge()?.toast(`⚠️ 自动生成 3D 房子失败：${err?.message || '请换一张清晰照片重试'}`);
+    } finally {
+      isBuildingPhoto3D = false;
+      const lbl = $('lblPhotoTo3D');
+      if (lbl) { lbl.classList.remove('is-busy'); lbl.style.pointerEvents = ''; lbl.style.opacity = ''; }
+    }
   }
 
   async function add3DPhotoItem(file, photoStyle = 'standee') {
@@ -1089,9 +1190,9 @@
       document.querySelectorAll('.home-tool-pane').forEach(p => p.classList.toggle('active', p.id === 'pane_' + tool));
     }));
 
-    $('inpGlbHouseFile')?.addEventListener('change', e => {
+    $('inpPhotoTo3DHouse')?.addEventListener('change', e => {
       const f = e.target.files?.[0]; e.target.value = '';
-      if (f) importGlbHouse(f);
+      if (f) buildReal3DHouseFromPhoto(f);
     });
 
     $('inpHomePhotoItem')?.addEventListener('change', e => {

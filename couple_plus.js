@@ -323,11 +323,17 @@
     const myRole = bridge() ? bridge().getRole() : 'A';
     const ptRole = myRole === 'A' ? 'B' : 'A';
     const mySt = data.wxStatus[myRole], ptSt = data.wxStatus[ptRole];
-    if ($('myWxStatusBadge')) $('myWxStatusBadge').textContent = isStatusValid(mySt) ? `${mySt.ico} ${mySt.label}` : '✨ 设个状态';
-    if ($('myWxStatusNote')) $('myWxStatusNote').textContent = isStatusValid(mySt) && mySt.note ? `“${mySt.note}”` : '';
-    if ($('partnerWxStatusBadge')) $('partnerWxStatusBadge').textContent = isStatusValid(ptSt) ? `${ptSt.ico} ${ptSt.label}` : '☁️ 等TA设状态';
-    if ($('partnerWxStatusNote')) $('partnerWxStatusNote').textContent = isStatusValid(ptSt) && ptSt.note ? `“${ptSt.note}”` : '';
-    if ($('partnerLikeCount')) $('partnerLikeCount').textContent = (ptSt && ptSt.likes > 0) ? `❤️${ptSt.likes}` : '🤍';
+    const myValid = isStatusValid(mySt), ptValid = isStatusValid(ptSt);
+    if (mySt && mySt.likes > 1) mySt.likes = 1;
+    if (ptSt && ptSt.likes > 1) ptSt.likes = 1;
+    const myLiked = myValid && mySt.likes > 0;
+    const ptLiked = ptValid && ptSt.likes > 0;
+    if ($('myWxStatusBadge')) $('myWxStatusBadge').textContent = myValid ? `${mySt.ico} ${mySt.label}${myLiked ? ' ❤️' : ''}` : '✨ 设个状态';
+    if ($('myWxStatusNote')) $('myWxStatusNote').textContent = myValid && mySt.note ? `“${mySt.note}”` : '';
+    if ($('partnerWxStatusBadge')) $('partnerWxStatusBadge').textContent = ptValid ? `${ptSt.ico} ${ptSt.label}` : '☁️ 等TA设状态';
+    if ($('partnerWxStatusNote')) $('partnerWxStatusNote').textContent = ptValid && ptSt.note ? `“${ptSt.note}”` : '';
+    if ($('partnerLikeCount')) $('partnerLikeCount').textContent = ptLiked ? '❤️' : '🤍';
+    $('btnLikePartnerStatus')?.classList.toggle('liked', ptLiked);
   }
 
   function setMyWxStatusProgrammatic(ico, label, note = '') {
@@ -615,9 +621,12 @@
       if (fromPartner && bridge()) bridge().toast(`✨ TA 更新了状态：${p.ico} ${p.label}${p.note ? ' · ' + p.note : ''}`);
     } else if (evt.type === 'wx_status_like' && p.targetRole) {
       if (data.wxStatus[p.targetRole]) {
-        data.wxStatus[p.targetRole].likes = (data.wxStatus[p.targetRole].likes || 0) + 1;
+        const nextLiked = p.liked !== false ? 1 : 0;
+        data.wxStatus[p.targetRole].likes = nextLiked;
         renderWxStatuses();
-        if (fromPartner && bridge()) { bridge().hearts(10, ['❤️', '🐧', '🐑']); bridge().toast('❤️ TA 给你的状态点了个赞！'); }
+        if (fromPartner && bridge()) {
+          if (nextLiked) { bridge().hearts(10, ['❤️', '🐧', '🐑']); bridge().toast('❤️ TA 给你的状态点了个赞！'); }
+        }
       }
     } else if (evt.type === 'consent_update' && p.role && p.prefs) {
       data.consent[p.role] = p.prefs;
@@ -717,11 +726,20 @@
     });
     $('btnLikePartnerStatus')?.addEventListener('click', () => {
       const ptRole = bridge() && bridge().getRole() === 'A' ? 'B' : 'A';
-      if (!data.wxStatus[ptRole]) return;
-      data.wxStatus[ptRole].likes = (data.wxStatus[ptRole].likes || 0) + 1;
+      const ptSt = data.wxStatus[ptRole];
+      if (!isStatusValid(ptSt)) {
+        if (bridge()) bridge().toast('☁️ 等 TA 设好今日状态再给 TA 点赞哦～');
+        return;
+      }
+      const nextLiked = ptSt.likes > 0 ? 0 : 1;
+      ptSt.likes = nextLiked;
+      save();
       renderWxStatuses();
-      emit('wx_status_like', { targetRole: ptRole });
-      if (bridge()) { bridge().hearts(10, ['❤️', '💗', '🐧']); bridge().toast('❤️ 已给 TA 的状态点赞！'); }
+      emit('wx_status_like', { targetRole: ptRole, liked: !!nextLiked, statusTs: ptSt.ts });
+      if (bridge()) {
+        if (nextLiked) { bridge().hearts(10, ['❤️', '💗', '🐧']); bridge().toast('❤️ 已给 TA 的状态点赞！（再点可取消）'); }
+        else bridge().toast('🤍 已取消这条状态的点赞');
+      }
     });
 
     // 共享彼此约定弹窗

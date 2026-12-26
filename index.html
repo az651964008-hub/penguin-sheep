@@ -11,8 +11,8 @@
   <title>企鹅与小羊 · 双城情侣小屋</title>
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="icon-512.png" />
-  <link rel="manifest" href="manifest.json?v=14" />
-  <link rel="stylesheet" href="style.css?v=14" />
+  <link rel="manifest" href="manifest.json?v=15" />
+  <link rel="stylesheet" href="style.css?v=15" />
 </head>
 <body class="theme-clear-day">
   <div class="bg-canvas" id="bgCanvas">
@@ -264,25 +264,26 @@
         <!-- 🏡 3D 别墅设计台 -->
         <div class="duo-card">
           <div class="home-tool-tabs tabs-4" id="homeToolTabs">
-            <button type="button" class="active" data-tool="photo3d">🏡 3D房型/导入</button>
+            <button type="button" class="active" data-tool="photo3d">🏡 拍照建3D房</button>
             <button type="button" data-tool="item3d">🖼️ 3D照片摆件</button>
             <button type="button" data-tool="ai" id="btnHomeAiTab">✨ AI造3D(10)</button>
             <button type="button" data-tool="scene">🌈 空间</button>
           </div>
 
-          <!-- 工具1：🏡 精雕 3D 真实房型切换 + 直接导入真实 .GLB 三维别墅模型 -->
+          <!-- 工具1：🏡 精雕 3D 真实房型切换 + 仅上传照片 AI 自动建真 3D 房子 -->
           <div class="home-tool-pane active" id="pane_photo3d">
-            <div class="free-ai-desc">一键切换精雕 3D 建筑，或导入你用 AI（如混元3D/Tripo3D）由照片生成的真实 <b>.glb</b> 3D 模型：</div>
+            <div class="free-ai-desc">一键切换精雕 3D 别墅，或直接上传一张你喜欢的房子照片，云端 AI 约 8 秒自动变成可 360° 旋转的真 3D 房子并同步给 TA：</div>
             <div class="arch-chips-row" id="archStyleChips" style="margin-bottom:9px">
               <button type="button" class="active" data-arch="courtyard_villa">🌿 庭院双层别墅</button>
               <button type="button" data-arch="loft_duplex">🏢 极简复式</button>
               <button type="button" data-arch="bay_sea">🌊 弧形海景房</button>
               <button type="button" data-arch="attic_cabin">🏡 尖顶木屋</button>
             </div>
-            <label class="primary-pill-btn" style="display:block;text-align:center;padding:11px;font-size:13.5px;cursor:pointer">
-              📦 导入真实 3D 模型文件 (.glb) · 双人同步
-              <input type="file" id="inpGlbHouseFile" accept=".glb,model/gltf-binary" hidden />
+            <label class="primary-pill-btn" id="lblPhotoTo3D" style="display:block;text-align:center;padding:11px;font-size:13.5px;cursor:pointer">
+              📸 上传房子照片 · AI 自动变真 3D 小屋
+              <input type="file" id="inpPhotoTo3DHouse" accept="image/*" hidden />
             </label>
+            <div id="photo3dStatus" class="photo3d-status-bar" style="display:none"></div>
           </div>
 
           <!-- 工具2：🧊 拍照变 3D 立体摆件（立牌 / 旋转魔方 / 挂墙画框 / 双折屏风） -->
@@ -1011,14 +1012,14 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="three.min.js?v=14"></script>
-  <script src="GLTFLoader.js?v=14"></script>
-  <script src="duo_3d_mascots.js?v=14"></script>
-  <script src="sync_engine.js?v=14"></script>
-  <script src="audio_studio.js?v=14"></script>
-  <script src="couple_plus.js?v=14"></script>
-  <script src="ai_companion.js?v=14"></script>
-  <script src="home_builder.js?v=14"></script>
-  <script src="app.js?v=14"></script>
+  <script src="three.min.js?v=15"></script>
+  <script src="GLTFLoader.js?v=15"></script>
+  <script src="duo_3d_mascots.js?v=15"></script>
+  <script src="sync_engine.js?v=15"></script>
+  <script src="audio_studio.js?v=15"></script>
+  <script src="couple_plus.js?v=15"></script>
+  <script src="ai_companion.js?v=15"></script>
+  <script src="home_builder.js?v=15"></script>
+  <script src="app.js?v=15"></script>
 </body>
 </html>

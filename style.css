@@ -237,6 +237,23 @@ body.theme-snow        { --bg-top: #e0f2fe; --bg-mid: #f8fafc; --bg-bot: #fff1f2
   max-width: 148px;
 }
 .wx-status-pill:active { transform: scale(0.95); }
+.wx-status-pill.partner.liked {
+  background: rgba(244, 114, 182, 0.38);
+  border-color: rgba(255, 228, 238, 0.9);
+  box-shadow: 0 0 12px rgba(244, 114, 182, 0.4);
+}
+.photo3d-status-bar {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, rgba(236, 72, 153, 0.12), rgba(56, 189, 248, 0.14));
+  border: 1px solid rgba(236, 72, 153, 0.25);
+  color: #be185d;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.45;
+}
 .wx-plus {
   font-style: normal; font-size: 10px;
   background: rgba(255,255,255,0.92); color: #db2777;
