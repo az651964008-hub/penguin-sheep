@@ -11,8 +11,8 @@
   <title>企鹅与小羊 · 双城情侣小屋</title>
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
   <link rel="icon" type="image/png" href="icon-512.png" />
-  <link rel="manifest" href="manifest.json?v=13" />
-  <link rel="stylesheet" href="style.css?v=13" />
+  <link rel="manifest" href="manifest.json?v=14" />
+  <link rel="stylesheet" href="style.css?v=14" />
 </head>
 <body class="theme-clear-day">
   <div class="bg-canvas" id="bgCanvas">
@@ -217,7 +217,7 @@
         </div>
 
         <footer class="app-footer">
-          🐧 企鹅与小羊 🐑 · 双城情侣小屋 V13<br/>
+          🐧 企鹅与小羊 🐑 · 双城情侣小屋 V14<br/>
           <button type="button" class="footer-secret-link" id="btnFooterSecretPeriod">· 小羊私密手账 ·</button>
           <button type="button" class="footer-secret-link" id="btnForceUpdate">· 🔄 检查更新 ·</button>
         </footer>
@@ -245,58 +245,44 @@
               <button type="button" id="btnToggle3DEdit">✋ 移动</button>
               <button type="button" id="btnReset3DView" title="回正视角">🎯</button>
             </div>
-            <!-- 极简半透明编辑浮条（仅主动点「✋ 移动摆件」后才出现，绝不顶开页面） -->
+            <!-- 极简半透明编辑浮条（支持一键上二楼露台/放回一楼） -->
             <div class="home-edit-dock" id="homeEditDock" style="display:none">
-              <span class="ed-title" id="editDockTitle">点一下 3D 摆件再拖动</span>
+              <span class="ed-title" id="editDockTitle">点中 3D 物品（脚下亮圈可拖）</span>
               <div class="ed-btns">
-                <button type="button" id="btn3dSmaller" disabled>缩小</button>
-                <button type="button" id="btn3dBigger" disabled>放大</button>
-                <button type="button" id="btn3dRot" disabled>↻转</button>
+                <button type="button" id="btn3dFloor" disabled>⬆2楼</button>
+                <button type="button" id="btn3dSmaller" disabled>小</button>
+                <button type="button" id="btn3dBigger" disabled>大</button>
+                <button type="button" id="btn3dRot" disabled>↻</button>
                 <button type="button" class="danger" id="btn3dDel" disabled>🗑</button>
                 <button type="button" class="ok" id="btn3dDone">✓</button>
               </div>
             </div>
           </div>
-          <div class="free-stage-tip">🌀 单指 360° 旋转看 3D 房子 · 双指缩放 · 拍照一键变 3D 实景</div>
+          <div class="free-stage-tip">🌀 单指 360° 旋转欣赏精雕 3D 庭院别墅 · 双指缩放 · 点「✋ 移动」可送企鹅小羊上二楼</div>
         </div>
 
-        <!-- 📸 3D 造梦创作台（拍照建3D房 / 3D立体照片摆件 / AI造3D家具 / 3D空间设置） -->
+        <!-- 🏡 3D 别墅设计台 -->
         <div class="duo-card">
           <div class="home-tool-tabs tabs-4" id="homeToolTabs">
-            <button type="button" class="active" data-tool="photo3d">📸 拍照建3D房</button>
-            <button type="button" data-tool="item3d">🧊 3D照片摆件</button>
+            <button type="button" class="active" data-tool="photo3d">🏡 3D房型/导入</button>
+            <button type="button" data-tool="item3d">🖼️ 3D照片摆件</button>
             <button type="button" data-tool="ai" id="btnHomeAiTab">✨ AI造3D(10)</button>
             <button type="button" data-tool="scene">🌈 空间</button>
           </div>
 
-          <!-- 工具1：📸 拍照智能大改 3D 户型 & 5 种真实异形建筑一键切换！ -->
+          <!-- 工具1：🏡 精雕 3D 真实房型切换 + 直接导入真实 .GLB 三维别墅模型 -->
           <div class="home-tool-pane active" id="pane_photo3d">
-            <div class="free-ai-desc">上传照片后自动分析构图与光影，为你智能设计专属 3D 异形房型，也可直接切换 5 种真实建筑：</div>
-            <label class="primary-pill-btn" style="display:block;text-align:center;padding:12px;font-size:14px;cursor:pointer;margin-bottom:9px">
-              📸 拍照 / 选图 · 智能大改 3D 房子设计
-              <input type="file" id="inpPhoto3DRoomAll" accept="image/*" hidden />
-            </label>
-            <div class="arch-chips-row" id="archStyleChips">
-              <button type="button" class="active" data-arch="loft_duplex">🏢 双层复式</button>
-              <button type="button" data-arch="l_villa">🏛️ L型大平层</button>
+            <div class="free-ai-desc">一键切换精雕 3D 建筑，或导入你用 AI（如混元3D/Tripo3D）由照片生成的真实 <b>.glb</b> 3D 模型：</div>
+            <div class="arch-chips-row" id="archStyleChips" style="margin-bottom:9px">
+              <button type="button" class="active" data-arch="courtyard_villa">🌿 庭院双层别墅</button>
+              <button type="button" data-arch="loft_duplex">🏢 极简复式</button>
               <button type="button" data-arch="bay_sea">🌊 弧形海景房</button>
               <button type="button" data-arch="attic_cabin">🏡 尖顶木屋</button>
-              <button type="button" data-arch="photo_interior">🖼️ 5面实景厅</button>
             </div>
-            <div class="photo3d-walls-grid" style="margin-top:8px">
-              <label class="secondary-pill-btn wall-pick-btn">
-                🖼️ 换主墙
-                <input type="file" id="inpPhoto3DBack" accept="image/*" hidden />
-              </label>
-              <label class="secondary-pill-btn wall-pick-btn">
-                🧱 换左墙
-                <input type="file" id="inpPhoto3DLeft" accept="image/*" hidden />
-              </label>
-              <label class="secondary-pill-btn wall-pick-btn">
-                🪵 换地板
-                <input type="file" id="inpPhoto3DFloor" accept="image/*" hidden />
-              </label>
-            </div>
+            <label class="primary-pill-btn" style="display:block;text-align:center;padding:11px;font-size:13.5px;cursor:pointer">
+              📦 导入真实 3D 模型文件 (.glb) · 双人同步
+              <input type="file" id="inpGlbHouseFile" accept=".glb,model/gltf-binary" hidden />
+            </label>
           </div>
 
           <!-- 工具2：🧊 拍照变 3D 立体摆件（立牌 / 旋转魔方 / 挂墙画框 / 双折屏风） -->
@@ -387,40 +373,35 @@
         </details>
       </section>
 
-      <!-- ==================== Tab 3: 🤖 懂我们 ==================== -->
+      <!-- ==================== Tab 3: 🤖 懂我们（极简单行顶栏 + 超大纯净聊天窗口） ==================== -->
       <section class="tab-view" id="viewAi">
-        <div class="ai-banner">
-          <div class="ab-left">
-            <div class="ab-title" id="aiSpaceBannerTitle">💕 懂我们的小管家</div>
-            <div class="ab-sub" id="aiStatusSub">记住你们的小日常，陪你们聊天、写情话、装扮小屋 ✨</div>
+        <!-- 紧凑单行顶栏（仅 42px 高，把 85% 以上屏幕留给对话！） -->
+        <div class="ai-compact-header">
+          <div class="ai-seg-inline" id="aiSpaceTabs">
+            <button type="button" class="active" id="btnSpaceShared">💕 共同</button>
+            <button type="button" id="btnSpacePrivate">🐧 军师</button>
           </div>
-          <button type="button" class="ch-setup-btn" id="btnOpenAiConfig">📖 记忆本</button>
+          <div class="ai-hdr-acts">
+            <button type="button" class="ai-mini-btn" id="btnSyncPrivToSharedBar" style="display:none"><span id="btnSyncPrivToShared">✨ 同步</span></button>
+            <button type="button" class="ai-mini-btn" id="btnToggleAiQuick" title="快捷灵感">💡 灵感</button>
+            <button type="button" class="ai-mini-btn" id="btnOpenAiConfig">📖 记忆</button>
+          </div>
         </div>
 
-        <!-- 共同记忆 vs 私密军师 空间切换 -->
-        <div class="subtab-bar ai-space-tabs" id="aiSpaceTabs">
-          <button type="button" class="active" id="btnSpaceShared">💕 共同记忆（双方可见）</button>
-          <button type="button" id="btnSpacePrivate">🐧 私密军师（仅自己）</button>
-        </div>
-
-        <div class="ai-sync-priv-bar" id="btnSyncPrivToSharedBar" style="display:none">
-          <button type="button" id="btnSyncPrivToShared">✨ 把个人秘密记忆同步到共同记忆</button>
-        </div>
-
-        <!-- 快捷场景提问胶囊 -->
-        <div class="ai-quick-bar" id="aiQuickBar">
+        <!-- 快捷提问胶囊（默认折叠不占聊天空间，点「💡 灵感」按需弹出） -->
+        <div class="ai-quick-bar collapsible" id="aiQuickBar">
           <button type="button" data-prompt="结合我们俩现在各自的城市天气、此刻微信状态和恋爱记忆，写一段走心又可爱的关心消息给我发给TA~">💌 帮我写关心话术</button>
           <button type="button" data-prompt="小羊现在有点疲惫或不开心，结合我们的恋爱档案，教小企鹅怎么哄她最有效（给出3句直接能发的语音/文字）">🫂 高情商哄人军师</button>
           <button type="button" data-prompt="结合今天两地天气、晚霞/彩虹/潮汐奇观分数和我们的口味，策划一个浪漫约会或异地云约会方案">🌇 奇观约会策划</button>
-          <button type="button" data-prompt="帮我把微信状态改成「忙碌搬砖」，备注八点下班，然后给TA贴个便利贴说晚上记得早点睡">⚡ 试试让AI操作网页</button>
+          <button type="button" data-prompt="帮我把微信状态改成「忙碌搬砖」，备注八点下班，然后给TA贴个便利贴说晚上记得早点睡">⚡ 帮我操作网页</button>
         </div>
 
-        <!-- 对话流 -->
+        <!-- 超大对话流 -->
         <div class="ai-chat-box" id="aiChatBox"></div>
 
         <!-- 底部输入栏 -->
         <div class="ai-input-bar">
-          <input type="text" id="aiInput" placeholder="跟懂你们的 AI 聊聊（如：TA 刚才说好累怎么哄？）..." />
+          <input type="text" id="aiInput" placeholder="跟懂你们的小管家聊聊..." />
           <button type="button" id="btnAiSend">发送</button>
         </div>
       </section>
@@ -1030,13 +1011,14 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="three.min.js?v=13"></script>
-  <script src="duo_3d_mascots.js?v=13"></script>
-  <script src="sync_engine.js?v=13"></script>
-  <script src="audio_studio.js?v=13"></script>
-  <script src="couple_plus.js?v=13"></script>
-  <script src="ai_companion.js?v=13"></script>
-  <script src="home_builder.js?v=13"></script>
-  <script src="app.js?v=13"></script>
+  <script src="three.min.js?v=14"></script>
+  <script src="GLTFLoader.js?v=14"></script>
+  <script src="duo_3d_mascots.js?v=14"></script>
+  <script src="sync_engine.js?v=14"></script>
+  <script src="audio_studio.js?v=14"></script>
+  <script src="couple_plus.js?v=14"></script>
+  <script src="ai_companion.js?v=14"></script>
+  <script src="home_builder.js?v=14"></script>
+  <script src="app.js?v=14"></script>
 </body>
 </html>

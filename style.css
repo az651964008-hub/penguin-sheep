@@ -1189,19 +1189,37 @@ body.home-immersive-lock { overflow: hidden !important; }
 }
 .arch-chips-row button.active { background: linear-gradient(135deg, #3b82f6, #f472b6); color: #fff; border-color: transparent; }
 
-/* #7 手机「懂我们」超大聊天框弹性布局（可视聊天区扩大 55%+） */
+/* #7 「懂我们」微信级极简单行顶栏 + 隐藏难看滚动条 + 85%屏幕超大聊天框！ */
 #viewAi.active {
   display: flex; flex-direction: column;
   height: calc(100dvh - 134px - var(--safe-bottom));
-  min-height: 460px;
+  min-height: 500px;
 }
-#viewAi .ai-banner { padding: 10px 13px; margin-bottom: 7px; border-radius: 18px; flex-shrink: 0; }
-#viewAi .ab-title { font-size: 14.5px; }
-#viewAi .ab-sub { font-size: 10.5px; margin-top: 2px; }
-#viewAi .ai-space-tabs { margin-bottom: 6px; padding: 3px; flex-shrink: 0; }
-#viewAi .ai-space-tabs button { padding: 6px 6px; font-size: 12px; }
-#viewAi .ai-quick-bar { padding-bottom: 5px; margin-bottom: 5px; flex-shrink: 0; }
-#viewAi .ai-quick-bar button { padding: 5px 10px; font-size: 11.5px; }
+.ai-compact-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  padding: 5px 6px; margin-bottom: 7px; border-radius: 16px; flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.88); border: 1.5px solid #bfdbfe;
+  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.08);
+}
+.ai-seg-inline { display: inline-flex; background: #eff6ff; padding: 2px; border-radius: 999px; gap: 2px; }
+.ai-seg-inline button {
+  border: none; background: transparent; padding: 5px 11px; border-radius: 999px;
+  font-size: 12px; font-weight: 800; color: var(--text-sub); cursor: pointer; white-space: nowrap;
+}
+.ai-seg-inline button.active { background: linear-gradient(135deg, #3b82f6, #f472b6); color: #fff; }
+.ai-hdr-acts { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+.ai-mini-btn {
+  border: 1px solid #dbeafe; background: #f8fbff; color: #334155;
+  padding: 5px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 800; cursor: pointer; white-space: nowrap;
+}
+#viewAi .ai-quick-bar.collapsible {
+  display: none; flex-wrap: wrap; overflow: visible; gap: 6px;
+  padding: 0 0 7px; margin-bottom: 0; flex-shrink: 0;
+}
+#viewAi .ai-quick-bar.collapsible.open { display: flex; animation: fadeIn 0.18s ease; }
+#viewAi .ai-quick-bar.collapsible button { padding: 5px 10px; font-size: 11.5px; }
+.ai-quick-bar::-webkit-scrollbar, .arch-chips-row::-webkit-scrollbar, .room-tabs-bar::-webkit-scrollbar { display: none; }
+.ai-quick-bar, .arch-chips-row, .room-tabs-bar { scrollbar-width: none; -ms-overflow-style: none; }
 #viewAi .ai-chat-box { flex: 1; height: auto; min-height: 0; margin-bottom: 8px; }
 #viewAi .ai-input-bar { flex-shrink: 0; }
 

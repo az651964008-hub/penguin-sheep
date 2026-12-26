@@ -198,9 +198,9 @@
     if (privBtn) {
       if (isSheep) {
         const rem = getSheepRemaining();
-        privBtn.textContent = `🐑 小羊秘密军师 (${rem}/10)`;
+        privBtn.textContent = `🐑 小羊军师(${rem})`;
       } else {
-        privBtn.textContent = '🐧 企鹅秘密军师 (不限)';
+        privBtn.textContent = '🐧 企鹅军师';
       }
       privBtn.classList.toggle('active', st.activeSpace === 'private');
     }
@@ -447,7 +447,13 @@
 
     $('btnAiSend')?.addEventListener('click', () => sendToAi($('aiInput')?.value));
     $('aiInput')?.addEventListener('keydown', e => { if (e.key === 'Enter') sendToAi($('aiInput').value); });
-    $('aiQuickBar')?.querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => sendToAi(btn.dataset.prompt)));
+    $('btnToggleAiQuick')?.addEventListener('click', () => {
+      $('aiQuickBar')?.classList.toggle('open');
+    });
+    $('aiQuickBar')?.querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => {
+      $('aiQuickBar')?.classList.remove('open');
+      sendToAi(btn.dataset.prompt);
+    }));
   }
 
   window.BunnyAI = {
