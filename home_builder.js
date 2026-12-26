@@ -1,35 +1,124 @@
 (() => {
   'use strict';
 
-  // ==================== 🏡 企鹅与小羊 · 精雕 3D 庭院复式微缩别墅 + 真 .GLB 模型导入 V14 ====================
-  // 核心大升级：
-  // 1. 1:1 参照用户心仪的「庭院双层弧形微缩别墅」（图1）精雕真实 3D 建筑：
-  //    - 实木框绿植庭院底座 + 层次草坪 + 石板花园小径 + 庭院树丛 & 景石 & 小水井 + 暖光庭院小路灯
-  //    - 左侧 11 级白色曲线室外楼梯，顺着弧形挑空一路登上二楼
-  //    - 一楼半圆形下沉客厅（红棕圆地毯 + 弧形软包沙发 + 木质矮茶几 + 落地全景推拉门 + 弧形玻璃护栏）
-  //    - 二楼弧形无框玻璃大露台 + 圆形休闲茶座 + 左侧全木质温馨主卧（大床+枕头+木饰面墙+床头灯）
-  //    - 二楼中间木质开放小厨房/书吧 + 顶部实木格栅凉棚 + 右侧圆桌小餐厅与花架绿植 + 真实分层暖光！
-  // 2. 支持直接导入真实 `.glb` 3D 房子模型（如用混元3D/Tripo3D把任意照片转出的真3D网格），自动缩放居中+双人同步！
-  // 3. 彻底取消「把整张模型图糊满两面墙」的畸变贴图，上传的参考图以高清立体画框优雅挂墙，不再拉变形！
-  // 4. 移动物品时脚下高亮 3D 发光呼吸光圈，零误点。
+  // ==================== 🏡 企鹅与小羊 · 电影级微缩 3D 庭院别墅 & AI 视觉读图建真 3D 房 V16 ====================
+  // 1. 电影级 ACESFilmicToneMapping + SRGBColorSpace + 2048 柔光阴影 + 室内分层暖光（告别灰暗塑料感！）
+  // 2. 上传任意房子照片 → 云端多模态视觉 AI (MiniCPM-V-4.7) 深度识别照片户型/楼层/配色/屋顶/泳池/庭院/树种/房间布局 → 实时编译为 100% 端正、锐利、可走进、可双人秒同步的真 3D 精装小屋（彻底告别倾斜糊泥块！）
+  // 3. 1:1 电影级精雕「庭院双层弧形微缩别墅」（开放暖光木质厨房 + 顶部实木凉棚 + 暖光木饰主卧 + 二楼弧形玻璃露台 + 一楼下沉圆形客厅 + 11 级曲线白楼梯 + 庭院树丛草坪灯）
+  // 4. 移动物品脚下高亮 3D 发光呼吸光圈，支持一键送企鹅小羊上二楼 / 横屏沉浸 3D / AI 造 3D 家具。
 
   const LS_HOME_3D = 'penguin_sheep_home3d_v14';
   const LS_HOME_AI_QUOTA = 'penguin_sheep_home_ai_quota_v1';
   const HOME_AI_DAILY_LIMIT = 10;
   const IMG_DB = 'penguin_sheep_3dimgs_v1';
   const IMG_STORE = 'imgs';
-  const GLB_DB = 'penguin_sheep_glb_v1';
-  const GLB_STORE = 'models';
   const DEFAULT_AI_PROXY = 'https://penguin-sheep-2423.netlify.app/.netlify/functions/ai-chat';
   const PHOTO_TO_3D_PROXY = 'https://penguin-sheep-2423.netlify.app/.netlify/functions/photo-to-3d';
 
   const ARCH_NAMES = {
     courtyard_villa: '🌿 庭院双层别墅',
-    loft_duplex: '🏢 极简复式 Loft',
-    bay_sea: '🌊 弧形海景玻璃房',
-    attic_cabin: '🏡 尖顶木屋阁楼',
-    custom_glb: '📸 照片生成的 3D 房子',
+    loft_duplex: '🏢 极简复式',
+    bay_sea: '🌊 海景玻璃房',
+    attic_cabin: '🏡 尖顶木屋',
+    photo_blueprint: '📸 照片定制3D',
   };
+
+  const DEFAULT_VILLA_BLUEPRINT = {
+    name: '庭院双层梦想别墅',
+    summary: '白色外墙双层弧形庭院别墅，左侧曲线白楼梯、一层下沉红毯客厅、二层弧形玻璃露台与暖光木质卧室厨房',
+    archStyle: 'courtyard_villa',
+    floors: 2,
+    palette: {
+      wall: '#fbf6ef',
+      floor: '#e2c7a4',
+      wood: '#b98250',
+      accent: '#d6976c',
+      rug: '#9c422f',
+      roof: '#c88d5c',
+      lawn: '#799550',
+      light: '#ffcb7d',
+    },
+    features: {
+      hasCourtyard: true,
+      hasPool: false,
+      hasWell: true,
+      hasPergola: true,
+      hasGlassRail: true,
+      stairsStyle: 'left_curved',
+      roofStyle: 'open_cutaway',
+      windowStyle: 'right_floor_window',
+      treeCount: 5,
+      treeStyle: 'bonsai',
+      lanternCount: 6,
+      lightingMood: 'warm_cozy',
+    },
+    rooms: [
+      { type: 'sunken_living', floor: 1, pos: 'center', color: '#9c422f' },
+      { type: 'bedroom', floor: 2, pos: 'back_left', color: '#f5e8d8' },
+      { type: 'kitchen', floor: 2, pos: 'back_center', color: '#e2c7a4' },
+      { type: 'dining', floor: 2, pos: 'back_right', color: '#ffffff' },
+      { type: 'balcony_lounge', floor: 2, pos: 'front_center', color: '#f8f2e8' },
+    ],
+    extraProps: [],
+  };
+
+  function makePresetBlueprint(archType, bg) {
+    const wall = bg?.wallColor || '#fbf6ef';
+    const floor = bg?.floorColor || '#e2c7a4';
+    if (archType === 'loft_duplex') {
+      return {
+        name: '极简复式 Loft',
+        summary: '挑高双层现代复式空间，悬浮原木楼梯、全景大窗与屋顶木质凉棚',
+        archStyle: 'modern_duplex',
+        floors: 2,
+        palette: { wall, floor, wood: '#b88252', accent: '#64748b', rug: '#cbd5e1', roof: '#94a3b8', lawn: '#7e9b56', light: '#ffd494' },
+        features: { hasCourtyard: true, hasPool: false, hasWell: false, hasPergola: true, hasGlassRail: true, stairsStyle: 'right_straight', roofStyle: 'flat_terrace', windowStyle: 'wrap_glass', treeCount: 3, treeStyle: 'bonsai', lanternCount: 4, lightingMood: 'warm_cozy' },
+        rooms: [
+          { type: 'living', floor: 1, pos: 'center' },
+          { type: 'bedroom', floor: 2, pos: 'back_left' },
+          { type: 'study', floor: 2, pos: 'back_right' },
+        ],
+        extraProps: [{ type: 'bookshelf', floor: 1 }],
+      };
+    }
+    if (archType === 'bay_sea') {
+      return {
+        name: '弧形海景玻璃房',
+        summary: '270° 全景落地海景玻璃房，自带恒温海景泳池与椰林露台',
+        archStyle: 'glass_pavilion',
+        floors: 1,
+        palette: { wall: '#ffffff', floor, wood: '#c99766', accent: '#38bdf8', rug: '#e0f2fe', roof: '#f8fafc', lawn: '#89aa62', light: '#ffe0a8' },
+        features: { hasCourtyard: true, hasPool: true, hasWell: false, hasPergola: true, hasGlassRail: true, stairsStyle: 'none', roofStyle: 'curved_glass', windowStyle: 'wrap_glass', treeCount: 4, treeStyle: 'palm', lanternCount: 4, lightingMood: 'sunny_bright' },
+        rooms: [
+          { type: 'living', floor: 1, pos: 'center', color: '#38bdf8' },
+          { type: 'bedroom', floor: 1, pos: 'back_left' },
+          { type: 'dining', floor: 1, pos: 'back_right' },
+        ],
+        extraProps: [{ type: 'sun_lounger', floor: 1 }],
+      };
+    }
+    if (archType === 'attic_cabin') {
+      return {
+        name: '尖顶木屋阁楼',
+        summary: '北欧原木人字尖顶山林木屋，暖光壁炉、露木横梁与松林小院',
+        archStyle: 'gable_cabin',
+        floors: 2,
+        palette: { wall: '#f6ebd9', floor, wood: '#a36b3e', accent: '#c96f4a', rug: '#a65038', roof: '#8b4f32', lawn: '#6c8a47', light: '#ffbe6e' },
+        features: { hasCourtyard: true, hasPool: false, hasWell: false, hasPergola: false, hasGlassRail: false, stairsStyle: 'right_straight', roofStyle: 'gable', windowStyle: 'classic', treeCount: 5, treeStyle: 'pine', lanternCount: 5, lightingMood: 'warm_cozy' },
+        rooms: [
+          { type: 'fireplace', floor: 1, pos: 'back_center' },
+          { type: 'living', floor: 1, pos: 'center', color: '#a65038' },
+          { type: 'bedroom', floor: 2, pos: 'back_left' },
+        ],
+        extraProps: [{ type: 'campfire', floor: 1 }],
+      };
+    }
+    // courtyard_villa 默认 1:1 电影级庭院双层微缩别墅
+    const bp = JSON.parse(JSON.stringify(DEFAULT_VILLA_BLUEPRINT));
+    bp.palette.wall = wall;
+    bp.palette.floor = floor;
+    return bp;
+  }
 
   function makeDefaultRoom(name = '庭院双层梦想别墅', id = 'rm3d_main', archType = 'courtyard_villa') {
     return {
@@ -37,18 +126,15 @@
       name,
       bg: {
         archType,
-        wallColor: '#faf4ec',
-        floorColor: '#dec5a4',
+        wallColor: '#fbf6ef',
+        floorColor: '#e2c7a4',
         ambientTint: '#ffdfb0',
         showWindow: true,
-        glbId: '',
-        glbChunks: 0,
-        glbRoomHash: '',
+        blueprint: null,
       },
       items: [
-        // 默认让 3D 小企鹅和小绵羊站在庭院双层别墅温暖的二楼弧形大露台 / 庭院里！
-        { id: 'duo_penguin', kind: 'duo_penguin', name: '小企鹅', x: -1.1, y: 0, z: 5.4, scale: 0.95, rotY: 0.25 },
-        { id: 'duo_sheep', kind: 'duo_sheep', name: '小绵羊', x: 1.1, y: 0, z: 5.4, scale: 0.95, rotY: -0.25 },
+        { id: 'duo_penguin', kind: 'duo_penguin', name: '小企鹅', x: -1.15, y: 0, z: 5.5, scale: 0.96, rotY: 0.25 },
+        { id: 'duo_sheep', kind: 'duo_sheep', name: '小绵羊', x: 1.15, y: 0, z: 5.5, scale: 0.96, rotY: -0.25 },
       ],
       updatedAt: Date.now(),
     };
@@ -59,13 +145,23 @@
       const raw = localStorage.getItem(LS_HOME_3D);
       if (raw) {
         const p = JSON.parse(raw);
-        if (p && Array.isArray(p.rooms) && p.rooms.length) return p;
+        if (p && Array.isArray(p.rooms) && p.rooms.length) {
+          // 自动清理旧版低质量倾斜模型状态，确保直接展示清晰精雕的 3D 别墅
+          p.rooms.forEach(r => {
+            if (r?.bg?.archType === 'custom_glb') {
+              r.bg.archType = 'courtyard_villa';
+              r.bg.glbId = '';
+              r.bg.glbChunks = 0;
+            }
+          });
+          return p;
+        }
       }
     } catch {}
     return {
       activeRoomId: 'rm3d_main',
       rooms: [makeDefaultRoom()],
-      logs: [{ id: 'lg_v14', text: '🏡 庭院双层 3D 微缩别墅落成！单指 360° 欣赏每一层暖光与花园~', ts: Date.now() }],
+      logs: [{ id: 'lg_v16', text: '🏡 电影级庭院双层 3D 别墅落成！上传任意房子照片即可 AI 定制专属 3D 小屋~', ts: Date.now() }],
       updatedAt: Date.now(),
     };
   }
@@ -75,12 +171,11 @@
   let insideView = false;
   let selectedId = null;
   let isGenerating = false;
+  let isBuildingPhoto3D = false;
   let lastSceneSig = '';
 
   const imgCache = new Map();
   const imgFetching = new Set();
-  const glbCache = new Map(); // glbId -> ArrayBuffer
-  const glbFetching = new Set();
 
   const gfx = {
     ready: false,
@@ -92,13 +187,14 @@
     selRing: null,
     animId: 0,
     clock: null,
-    theta: 0.62,
-    phi: 1.04,
-    radius: 24.5,
-    target: { x: 0, y: 2.2, z: 0.5 },
+    theta: 0.48,
+    phi: 1.01,
+    radius: 25.4,
+    target: { x: 0, y: 2.1, z: 0.4 },
     penguinMesh: null,
     sheepMesh: null,
     spinMeshes: [],
+    waterMeshes: [],
     itemMeshes: new Map(),
     floorPlane: null,
     raycaster: null,
@@ -130,7 +226,7 @@
   function addLog(text) { st.logs.unshift({ id: uid('lg_'), text, ts: Date.now() }); st.logs = st.logs.slice(0, 20); }
   function syncHome() { const r = getRoom(); if (r) r.updatedAt = Date.now(); save(); bridge()?.publish('home_3d_sync', { snapshot: st }); }
 
-  // ==================== IndexedDB（图片 & .GLB 3D 模型二进制缓存） ====================
+  // ==================== IndexedDB（照片摆件缓存） ====================
   function openIdb(name, store) {
     return new Promise((resolve, reject) => {
       const req = indexedDB.open(name, 1);
@@ -143,23 +239,13 @@
     imgCache.set(id, dataUrl);
     try { const db = await openIdb(IMG_DB, IMG_STORE); db.transaction(IMG_STORE, 'readwrite').objectStore(IMG_STORE).put({ id, dataUrl }); } catch {}
   }
-  async function saveGlbLocal(id, buffer) {
-    glbCache.set(id, buffer);
-    try { const db = await openIdb(GLB_DB, GLB_STORE); db.transaction(GLB_STORE, 'readwrite').objectStore(GLB_STORE).put({ id, buffer }); } catch {}
-  }
   async function loadAllLocalAssets() {
     try {
       const db1 = await openIdb(IMG_DB, IMG_STORE);
       const list1 = await new Promise(res => { const r = db1.transaction(IMG_STORE, 'readonly').objectStore(IMG_STORE).getAll(); r.onsuccess = () => res(r.result || []); r.onerror = () => res([]); });
       list1.forEach(it => { if (it.id && it.dataUrl) imgCache.set(it.id, it.dataUrl); });
     } catch {}
-    try {
-      const db2 = await openIdb(GLB_DB, GLB_STORE);
-      const list2 = await new Promise(res => { const r = db2.transaction(GLB_STORE, 'readonly').objectStore(GLB_STORE).getAll(); r.onsuccess = () => res(r.result || []); r.onerror = () => res([]); });
-      list2.forEach(it => { if (it.id && it.buffer) glbCache.set(it.id, it.buffer); });
-    } catch {}
   }
-
   async function ensureImgLoaded(imgId) {
     if (!imgId || imgCache.has(imgId) || imgFetching.has(imgId) || !window.BunnySync?.getJsonBlob) return;
     imgFetching.add(imgId);
@@ -168,21 +254,6 @@
       if (rec?.dataUrl) { await saveImgLocal(imgId, rec.dataUrl); rebuildScene(true); }
     } catch {} finally { imgFetching.delete(imgId); }
   }
-
-  async function ensureGlbLoaded(glbId, chunks) {
-    if (!glbId || !chunks || glbCache.has(glbId) || glbFetching.has(glbId) || !window.BunnySync?.downloadBinaryChunked) return;
-    glbFetching.add(glbId);
-    bridge()?.toast('📦 正在下载 TA 分享的真实 3D 模型...');
-    try {
-      const buf = await window.BunnySync.downloadBinaryChunked('glb_' + glbId, chunks);
-      if (buf && buf.byteLength > 0) {
-        await saveGlbLocal(glbId, buf);
-        rebuildScene(true);
-        bridge()?.toast('✨ 已加载 TA 的真实 3D 别墅模型！');
-      }
-    } catch {} finally { glbFetching.delete(glbId); }
-  }
-
   async function storeAndSyncImage(dataUrl) {
     const id = uid('img_');
     await saveImgLocal(id, dataUrl);
@@ -190,7 +261,7 @@
     return id;
   }
 
-  function processPhotoSimple(file, maxEdge = 768, quality = 0.80) {
+  function processPhotoSimple(file, maxEdge = 768, quality = 0.84) {
     return new Promise((resolve, reject) => {
       const img = new Image(), url = URL.createObjectURL(file);
       img.onload = () => {
@@ -198,105 +269,227 @@
         const ratio = Math.min(1, maxEdge / Math.max(img.width, img.height));
         const w = Math.max(1, Math.round(img.width * ratio)), h = Math.max(1, Math.round(img.height * ratio));
         const c = document.createElement('canvas'); c.width = w; c.height = h;
-        c.getContext('2d').drawImage(img, 0, 0, w, h);
-        resolve({ dataUrl: c.toDataURL('image/jpeg', quality), aspect: w / Math.max(1, h) });
+        const ctx = c.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        // 同步提取主色特征供云端备用引擎参考
+        let hints = {};
+        try {
+          const sw = 32, sh = 32, sc = document.createElement('canvas'); sc.width = sw; sc.height = sh;
+          const sctx = sc.getContext('2d'); sctx.drawImage(img, 0, 0, sw, sh);
+          const px = sctx.getImageData(0, 0, sw, sh).data;
+          let r = 0, g = 0, b = 0, greenCnt = 0, blueCnt = 0, warmCnt = 0, n = sw * sh;
+          for (let i = 0; i < px.length; i += 4) {
+            const R = px[i], G = px[i + 1], B = px[i + 2];
+            r += R; g += G; b += B;
+            if (G > R + 12 && G > B + 8) greenCnt++;
+            if (B > R + 20 && B > G + 5) blueCnt++;
+            if (R > 180 && G > 130 && B < 130) warmCnt++;
+          }
+          const toHex = (a, c2, d) => '#' + [a, c2, d].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+          hints = {
+            avgHex: toHex(r / n, g / n, b / n),
+            greenRatio: +(greenCnt / n).toFixed(2),
+            blueRatio: +(blueCnt / n).toFixed(2),
+            warmGlowRatio: +(warmCnt / n).toFixed(2),
+            aspect: +(w / Math.max(1, h)).toFixed(2),
+          };
+        } catch {}
+        resolve({ dataUrl: c.toDataURL('image/jpeg', quality), aspect: w / Math.max(1, h), hints });
       };
       img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('图片读取失败')); };
       img.src = url;
     });
   }
 
-  // ==================== 材质纹理生成器 ====================
-  function makeWoodFloorTex(hex = '#dec5a4') {
+  // ==================== 电影级程序化微缩纹理 ====================
+  function setSrgb(tex) {
+    if (tex && THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function shiftHex(hex, amt) {
+    const col = new THREE.Color(hex || '#ffffff');
+    const hsl = {}; col.getHSL(hsl);
+    col.setHSL(hsl.h, hsl.s, Math.max(0.24, Math.min(0.96, hsl.l + amt)));
+    return '#' + col.getHexString();
+  }
+
+  function makeWoodFloorTex(hex = '#e2c7a4') {
     const c = document.createElement('canvas'); c.width = 512; c.height = 512;
     const ctx = c.getContext('2d');
     ctx.fillStyle = hex; ctx.fillRect(0, 0, 512, 512);
-    for (let r = 0; r < 10; r++) {
-      ctx.fillStyle = r % 2 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(90,55,30,0.05)';
-      ctx.fillRect(0, r * 51.2, 512, 51.2);
-      ctx.strokeStyle = 'rgba(110,72,42,0.16)'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(0, r * 51.2); ctx.lineTo(512, r * 51.2); ctx.stroke();
+    const planks = 12, ph = 512 / planks;
+    for (let r = 0; r < planks; r++) {
+      ctx.fillStyle = r % 2 === 0 ? 'rgba(255,250,240,0.08)' : 'rgba(110,68,32,0.06)';
+      ctx.fillRect(0, r * ph, 512, ph);
+      // 细腻木纹
+      ctx.strokeStyle = 'rgba(120,76,38,0.08)'; ctx.lineWidth = 1;
+      for (let g = 0; g < 4; g++) {
+        ctx.beginPath();
+        const yy = r * ph + (g + 0.5) * (ph / 4);
+        ctx.moveTo(0, yy); ctx.bezierCurveTo(170, yy + 2, 340, yy - 2, 512, yy); ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(105,68,36,0.18)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(0, r * ph); ctx.lineTo(512, r * ph); ctx.stroke();
+      const jointX = ((r * 173 + 90) % 420) + 46;
+      ctx.beginPath(); ctx.moveTo(jointX, r * ph); ctx.lineTo(jointX, (r + 1) * ph); ctx.stroke();
     }
-    const tex = new THREE.CanvasTexture(c);
+    const tex = setSrgb(new THREE.CanvasTexture(c));
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(3, 3);
     return tex;
   }
 
-  function makeGrassTex() {
+  function makeGrassTex(lawnHex = '#799550') {
     const c = document.createElement('canvas'); c.width = 256; c.height = 256;
     const ctx = c.getContext('2d');
-    ctx.fillStyle = '#738c4e'; ctx.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 1400; i++) {
-      ctx.fillStyle = i % 3 === 0 ? '#87a15d' : (i % 3 === 1 ? '#5e753c' : '#96ad69');
-      ctx.fillRect((i * 53) % 256, (i * 97) % 256, 3, 4);
+    ctx.fillStyle = lawnHex; ctx.fillRect(0, 0, 256, 256);
+    const c1 = shiftHex(lawnHex, 0.06), c2 = shiftHex(lawnHex, -0.07), c3 = shiftHex(lawnHex, 0.11);
+    for (let i = 0; i < 1900; i++) {
+      ctx.fillStyle = i % 3 === 0 ? c1 : (i % 3 === 1 ? c2 : c3);
+      ctx.fillRect((i * 53) % 256, (i * 97) % 256, 2 + (i % 2), 3 + (i % 3));
     }
-    const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(4, 4);
+    const tex = setSrgb(new THREE.CanvasTexture(c));
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(5, 5);
+    return tex;
+  }
+
+  function makeRugTex(rugHex = '#9c422f') {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = rugHex; ctx.fillRect(0, 0, 256, 256);
+    ctx.strokeStyle = 'rgba(255,235,215,0.12)'; ctx.lineWidth = 2;
+    for (let r = 20; r < 126; r += 16) { ctx.beginPath(); ctx.arc(128, 128, r, 0, Math.PI * 2); ctx.stroke(); }
+    for (let i = 0; i < 900; i++) {
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.06)';
+      ctx.fillRect((i * 37) % 256, (i * 71) % 256, 2, 2);
+    }
+    return setSrgb(new THREE.CanvasTexture(c));
+  }
+
+  function makeWaterTex() {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+    const ctx = c.getContext('2d');
+    const g = ctx.createLinearGradient(0, 0, 256, 256);
+    g.addColorStop(0, '#38bdf8'); g.addColorStop(0.5, '#67e8f9'); g.addColorStop(1, '#22d3ee');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 256);
+    ctx.strokeStyle = 'rgba(255,255,255,0.38)'; ctx.lineWidth = 2;
+    for (let y = 16; y < 256; y += 28) {
+      ctx.beginPath();
+      for (let x = 0; x <= 256; x += 16) {
+        const wy = y + Math.sin(x * 0.08 + y) * 5;
+        if (x === 0) ctx.moveTo(x, wy); else ctx.lineTo(x, wy);
+      }
+      ctx.stroke();
+    }
+    const tex = setSrgb(new THREE.CanvasTexture(c));
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(2, 2);
     return tex;
   }
 
   function textureFromDataUrl(dataUrl) {
     const tex = new THREE.Texture();
+    setSrgb(tex);
     const img = new Image();
     img.onload = () => { tex.image = img; tex.needsUpdate = true; };
     img.src = dataUrl;
     return tex;
   }
 
-  function makeSkyTexture(wb) {
-    const c = document.createElement('canvas'); c.width = 512; c.height = 384;
-    const ctx = c.getContext('2d');
-    const g = ctx.createLinearGradient(0, 0, 0, 384);
-    if (wb.isDay === 0) { g.addColorStop(0, '#0b1026'); g.addColorStop(1, '#4c1d95'); }
-    else if (wb.sunsetHigh) { g.addColorStop(0, '#be123c'); g.addColorStop(0.5, '#fb7185'); g.addColorStop(1, '#fde68a'); }
-    else { g.addColorStop(0, '#0284c7'); g.addColorStop(0.6, '#7dd3fc'); g.addColorStop(1, '#fef9c3'); }
-    ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 384);
-    return new THREE.CanvasTexture(c);
-  }
-
-  // ==================== 🌳 精致微缩树 / 灌木 / 庭院灯小部件 ====================
-  function makeGardenTree(h = 3.2, foliageHex = 0x4f6f3b) {
+  // ==================== 🌳 高精微缩树种库（盆景阔叶 / 松柏 / 樱花 / 热带棕榈） ====================
+  function makeGardenTree(h = 3.4, style = 'bonsai') {
     const g = new THREE.Group();
-    const trunk = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.11, 0.19, h * 0.52, 10),
-      new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.9 })
-    );
-    trunk.position.y = h * 0.26; trunk.castShadow = true; g.add(trunk);
+    const bark = new THREE.MeshStandardMaterial({ color: 0x5c3e2b, roughness: 0.9 });
 
-    const leafM1 = new THREE.MeshStandardMaterial({ color: foliageHex, roughness: 0.85 });
-    const leafM2 = new THREE.MeshStandardMaterial({ color: foliageHex + 0x10140a, roughness: 0.85 });
+    if (style === 'palm') {
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.21, h * 0.84, 10), new THREE.MeshStandardMaterial({ color: 0x8f6b4a, roughness: 0.85 }));
+      trunk.position.y = h * 0.42; trunk.rotation.z = 0.08; trunk.castShadow = true; g.add(trunk);
+      const frondM = new THREE.MeshStandardMaterial({ color: 0x528f3e, roughness: 0.72, side: THREE.DoubleSide });
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2;
+        const frondG = new THREE.Group();
+        frondG.position.set(0.12, h * 0.83, 0);
+        frondG.rotation.y = ang;
+        const leaf1 = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 1.05), frondM);
+        leaf1.position.set(0, 0.05, 0.55); leaf1.rotation.x = -0.18; leaf1.castShadow = true; frondG.add(leaf1);
+        const leaf2 = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.85, 4), frondM);
+        leaf2.scale.set(1, 1, 0.2); leaf2.position.set(0, -0.18, 1.32); leaf2.rotation.x = Math.PI * 0.68; frondG.add(leaf2);
+        g.add(frondG);
+      }
+      return g;
+    }
+
+    // 树干 + 主分枝
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.18, h * 0.56, 10), bark);
+    trunk.position.y = h * 0.28; trunk.castShadow = true; g.add(trunk);
+    const br1 = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.075, h * 0.28, 7), bark);
+    br1.position.set(-0.22, h * 0.48, 0.10); br1.rotation.z = 0.55; g.add(br1);
+    const br2 = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.075, h * 0.26, 7), bark);
+    br2.position.set(0.22, h * 0.52, -0.10); br2.rotation.z = -0.5; g.add(br2);
+
+    if (style === 'pine') {
+      const m1 = new THREE.MeshStandardMaterial({ color: 0x3b5e36, roughness: 0.84 });
+      const m2 = new THREE.MeshStandardMaterial({ color: 0x4b7440, roughness: 0.82 });
+      const m3 = new THREE.MeshStandardMaterial({ color: 0x5c894b, roughness: 0.8 });
+      [
+        [0, h * 0.48, 0, 1.05, h * 0.36, m1],
+        [0, h * 0.68, 0, 0.82, h * 0.34, m2],
+        [0, h * 0.88, 0, 0.56, h * 0.30, m3],
+      ].forEach(([x, y, z, r, ch, mat]) => {
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(r, ch, 9), mat);
+        cone.position.set(x, y, z); cone.castShadow = true; cone.receiveShadow = true; g.add(cone);
+      });
+      return g;
+    }
+
+    const palette = style === 'sakura'
+      ? [0xf9a8d4, 0xfbcfe8, 0xfdf2f8]
+      : [0x4c6e35, 0x5f8442, 0x769a52];
+    const mats = palette.map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.82 }));
     [
-      [0, h * 0.62, 0, 0.78, leafM1],
-      [-0.42, h * 0.55, 0.22, 0.54, leafM2],
-      [0.44, h * 0.58, -0.18, 0.56, leafM1],
-      [0.05, h * 0.86, 0.05, 0.58, leafM2],
-      [-0.22, h * 0.76, -0.32, 0.44, leafM1],
-    ].forEach(([x, y, z, r, mat]) => {
-      const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), mat);
+      [0, h * 0.64, 0, 0.72, 0],
+      [-0.46, h * 0.56, 0.24, 0.50, 1],
+      [0.48, h * 0.60, -0.20, 0.52, 0],
+      [0.06, h * 0.88, 0.06, 0.54, 2],
+      [-0.26, h * 0.78, -0.32, 0.44, 1],
+      [0.32, h * 0.76, 0.28, 0.42, 2],
+      [-0.36, h * 0.66, -0.14, 0.38, 0],
+      [0.14, h * 0.54, 0.42, 0.36, 1],
+    ].forEach(([x, y, z, r, mi]) => {
+      const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), mats[mi]);
+      puff.scale.set(1.12, 0.86, 1.05);
       puff.position.set(x, y, z); puff.castShadow = true; puff.receiveShadow = true; g.add(puff);
     });
     return g;
   }
 
-  // ==================== 🏡 1:1 精雕图 1 同款「庭院双层弧形微缩别墅」！ ====================
-  function buildCourtyardDreamVilla(group, bg, wb) {
-    const wallHex = bg.wallColor || '#faf4ec';
-    const woodHex = bg.floorColor || '#dec5a4';
+  // ==================== 🏡 电影级微缩建筑蓝图 3D 编译器（支持预设 & 任意照片定制！） ====================
+  function buildStudioBlueprintHouse(group, bp, wb) {
+    const pal = bp.palette || DEFAULT_VILLA_BLUEPRINT.palette;
+    const feat = bp.features || DEFAULT_VILLA_BLUEPRINT.features;
+    const arch = bp.archStyle || 'courtyard_villa';
+    const floors = bp.floors === 1 ? 1 : 2;
+    const isNight = wb.isDay === 0 || feat.lightingMood === 'dreamy_night';
+    const glowBoost = isNight ? 1.55 : (feat.lightingMood === 'sunset_amber' ? 1.3 : 1.15);
 
-    const mPlaster = new THREE.MeshStandardMaterial({ color: new THREE.Color(wallHex), roughness: 0.72 });
-    const mWood = new THREE.MeshStandardMaterial({ map: makeWoodFloorTex(woodHex), roughness: 0.48 });
-    const mWarmWood = new THREE.MeshStandardMaterial({ color: 0xc59262, roughness: 0.54 });
-    const mDarkWood = new THREE.MeshStandardMaterial({ color: 0x5c3d28, roughness: 0.68 });
-    const mSoil = new THREE.MeshStandardMaterial({ color: 0x4b3527, roughness: 0.9 });
-    const mGrass = new THREE.MeshStandardMaterial({ map: makeGrassTex(), roughness: 0.92 });
-    const mSand = new THREE.MeshStandardMaterial({ color: 0xf4e4c8, roughness: 0.75 });
-    const mRedRug = new THREE.MeshStandardMaterial({ color: 0x9c4a32, roughness: 0.92 });
-    const mSofa = new THREE.MeshStandardMaterial({ color: 0xdccbb8, roughness: 0.82 });
-    const mBed = new THREE.MeshStandardMaterial({ color: 0xf5e8d8, roughness: 0.85 });
-    const mPillow = new THREE.MeshStandardMaterial({ color: 0xfffaf2, roughness: 0.75 });
-    const mGlass = new THREE.MeshStandardMaterial({ color: 0xdbeafe, transparent: true, opacity: 0.30, roughness: 0.08, metalness: 0.15 });
-    const mMetal = new THREE.MeshStandardMaterial({ color: 0x262626, roughness: 0.35, metalness: 0.65 });
-    const mGlow = new THREE.MeshBasicMaterial({ color: 0xffe4a8 });
+    const mPlaster = new THREE.MeshStandardMaterial({ color: new THREE.Color(pal.wall || '#fbf6ef'), roughness: 0.66, metalness: 0.02 });
+    const mWood = new THREE.MeshStandardMaterial({ map: makeWoodFloorTex(pal.floor || '#e2c7a4'), roughness: 0.44, metalness: 0.04 });
+    const mWarmWood = new THREE.MeshStandardMaterial({ color: new THREE.Color(pal.wood || '#b98250'), roughness: 0.5 });
+    const mDarkWood = new THREE.MeshStandardMaterial({ color: new THREE.Color(shiftHex(pal.wood || '#b98250', -0.22)), roughness: 0.62 });
+    const mAccent = new THREE.MeshStandardMaterial({ color: new THREE.Color(pal.accent || '#d6976c'), roughness: 0.72 });
+    const mRoof = new THREE.MeshStandardMaterial({ color: new THREE.Color(pal.roof || '#c88d5c'), roughness: 0.68 });
+    const mGrass = new THREE.MeshStandardMaterial({ map: makeGrassTex(pal.lawn || '#799550'), roughness: 0.9 });
+    const mSand = new THREE.MeshStandardMaterial({ color: 0xf4e7d2, roughness: 0.74 });
+    const mRedRug = new THREE.MeshStandardMaterial({ map: makeRugTex(pal.rug || '#9c422f'), roughness: 0.92 });
+    const mSofa = new THREE.MeshStandardMaterial({ color: 0xefe3d4, roughness: 0.8 });
+    const mBed = new THREE.MeshStandardMaterial({ color: 0xfaf3ea, roughness: 0.82 });
+    const mThrow = new THREE.MeshStandardMaterial({ color: new THREE.Color(pal.accent || '#caa68a'), roughness: 0.88 });
+    const mPillow = new THREE.MeshStandardMaterial({ color: 0xfffdf9, roughness: 0.72 });
+    const mGlass = new THREE.MeshStandardMaterial({ color: 0xe6f2ff, transparent: true, opacity: 0.28, roughness: 0.06, metalness: 0.12 });
+    const mMetal = new THREE.MeshStandardMaterial({ color: 0x2c2c30, roughness: 0.32, metalness: 0.68 });
+    const mChrome = new THREE.MeshStandardMaterial({ color: 0xd4d4d8, roughness: 0.22, metalness: 0.82 });
+    const lightCol = new THREE.Color(pal.light || '#ffcb7d');
+    const mGlow = new THREE.MeshBasicMaterial({ color: lightCol });
+    const mWarmGlass = new THREE.MeshStandardMaterial({ color: 0xffe4b3, emissive: lightCol, emissiveIntensity: 0.88, roughness: 0.25 });
 
     const box = (w, h, d, mat, x, y, z, shadow = true) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -306,256 +499,445 @@
       return m;
     };
 
-    // ===== 1. 微缩实木底座 + 绿植庭院花园 + 浅沙色庭院广场 =====
-    box(17.8, 0.75, 17.8, mDarkWood, 0, -0.45, 0.4, false);
-    box(17.2, 0.25, 17.2, mGrass, 0, -0.05, 0.4, false);
-    // 庭院右前浅色沙石小广场 + 暖色圆形装饰石井
-    const patio = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.3, 0.16, 28), mSand);
-    patio.position.set(3.2, 0.04, 5.1); patio.receiveShadow = true; group.add(patio);
-    const well = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.48, 0.55, 18), mPlaster);
-    well.position.set(3.8, 0.35, 5.2); well.castShadow = true; group.add(well);
+    // ===== 1. 实木框微缩底座 + 庭院草坪 / 石板路径 / 可选泳池 / 石井 / 发光路灯 =====
+    box(18.2, 0.76, 18.2, mDarkWood, 0, -0.44, 0.4, false);
+    box(17.5, 0.24, 17.5, mGrass, 0, -0.06, 0.4, false);
 
-    // ===== 2. 建筑主体白色 L 形外墙（还原图1左上&右上厚实建筑墙体！） =====
-    // 后墙 (z=-7.2) + 左墙 (x=-7.4) + 右墙 (x=6.8)
-    box(14.8, 6.2, 0.55, mPlaster, -0.3, 3.1, -7.2);
-    box(0.55, 6.2, 8.8, mPlaster, -7.4, 3.1, -3.0);
-    box(0.55, 6.2, 11.4, mPlaster, 6.8, 3.1, -1.7);
-    // 左卧室上方平整白屋顶
-    box(7.8, 0.32, 6.2, mPlaster, -3.7, 6.1, -4.4);
-    // 右前方落地黑色大玻璃窗（图1右下角暖光玻璃房！）
-    box(0.45, 4.4, 4.2, mPlaster, 6.8, 2.2, 3.9);
-    const winGlow = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 3.5), new THREE.MeshBasicMaterial({ color: 0xffd79b }));
-    winGlow.rotation.y = Math.PI / 2; winGlow.position.set(7.06, 2.1, 3.9); group.add(winGlow);
-    // 黑框窗棂
-    box(0.12, 3.7, 0.12, mMetal, 7.08, 2.1, 2.1, false);
-    box(0.12, 3.7, 0.12, mMetal, 7.08, 2.1, 5.7, false);
-    box(0.12, 3.7, 0.1, mMetal, 7.08, 2.1, 3.9, false);
-    box(0.12, 0.12, 3.8, mMetal, 7.08, 3.9, 3.9, false);
-    box(0.12, 0.12, 3.8, mMetal, 7.08, 0.3, 3.9, false);
-
-    // ===== 3. 一楼半圆形下沉客厅（红棕圆地毯 + 弧形沙发 + 茶几 + 电视柜 + 弧形玻璃幕墙） =====
-    box(13.8, 0.25, 8.6, mWood, -0.3, 0.12, -2.7);
-    // 向前外凸的优雅弧形一楼露台底座
-    const f1Arc = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.4, 0.32, 32, 1, false, -Math.PI * 0.45, Math.PI * 0.9), mPlaster);
-    f1Arc.position.set(-0.6, 0.16, 0.4); f1Arc.receiveShadow = true; group.add(f1Arc);
-    // 一楼红棕色温暖圆地毯
-    const rug1 = new THREE.Mesh(new THREE.CylinderGeometry(2.85, 2.85, 0.06, 30), mRedRug);
-    rug1.position.set(-0.8, 0.30, 0.3); rug1.receiveShadow = true; group.add(rug1);
-    // 一楼低矮木茶几 + 弧形客厅沙发 + 暖光电视矮柜
-    box(1.5, 0.38, 0.95, mDarkWood, -0.8, 0.52, 0.3);
-    box(3.4, 0.55, 1.15, mSofa, -1.0, 0.58, -1.55);
-    box(3.4, 0.95, 0.26, mSofa, -1.0, 0.85, -2.05);
-    box(2.5, 0.82, 0.55, mWarmWood, 1.8, 0.72, 1.1);
-    // 一楼弧形玻璃护栏
-    const gRail1 = new THREE.Mesh(new THREE.CylinderGeometry(4.95, 4.95, 1.05, 32, 1, true, -Math.PI * 0.42, Math.PI * 0.84), mGlass);
-    gRail1.position.set(-0.6, 0.85, 0.4); group.add(gRail1);
-
-    // ===== 4. 左侧 11 级白色雕塑曲线室外楼梯（图1最惊艳标志！） =====
-    for (let i = 0; i < 11; i++) {
-      const t = i / 10;
-      const step = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.32, 0.62), mPlaster);
-      step.position.set(-6.1 + Math.sin(t * 0.8) * 0.45, 0.22 + i * 0.28, 3.8 - i * 0.52);
-      step.rotation.y = 0.22 - t * 0.18;
-      step.castShadow = true; step.receiveShadow = true;
-      group.add(step);
+    if (feat.hasPool) {
+      // 恒温泳池（右前庭院，与主甲板留出清晰间距不穿模）
+      box(5.8, 0.22, 3.3, mPlaster, 2.7, 0.06, 6.2, false);
+      const water = new THREE.Mesh(new THREE.PlaneGeometry(5.15, 2.65), new THREE.MeshStandardMaterial({ map: makeWaterTex(), roughness: 0.14, metalness: 0.15, transparent: true, opacity: 0.92 }));
+      water.rotation.x = -Math.PI / 2; water.position.set(2.7, 0.18, 6.2);
+      group.add(water); gfx.waterMeshes.push(water);
+      // 泳池金属扶梯 + 躺椅
+      box(0.07, 0.58, 0.07, mChrome, 0.35, 0.38, 5.9, false);
+      box(0.07, 0.58, 0.07, mChrome, 0.35, 0.38, 6.45, false);
+      box(1.5, 0.16, 0.72, mPlaster, -2.6, 0.20, 6.4);
+      box(0.55, 0.42, 0.70, mAccent, -3.22, 0.38, 6.4);
+    } else if (feat.hasCourtyard !== false) {
+      // 浅色沙石小广场 + 曲折石板步汀
+      const patio = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.3, 0.12, 32), mSand);
+      patio.position.set(3.1, 0.05, 5.1); patio.receiveShadow = true; group.add(patio);
+      [[-2.8, 5.6], [-1.5, 5.9], [-0.2, 5.8], [1.0, 5.4]].forEach(([sx, sz]) => {
+        const stn = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.48, 0.07, 14), mSand);
+        stn.position.set(sx, 0.05, sz); stn.receiveShadow = true; group.add(stn);
+      });
+      if (feat.hasWell) {
+        const well = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.50, 0.54, 20), mPlaster);
+        well.position.set(3.8, 0.34, 5.1); well.castShadow = true; group.add(well);
+        const wellGlow = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.08, 16), mGlow);
+        wellGlow.position.set(3.8, 0.58, 5.1); group.add(wellGlow);
+      }
     }
 
-    // ===== 5. 二楼悬挑弧形楼板 + 无框玻璃大露台 + 圆形休闲茶座 =====
-    box(13.9, 0.34, 8.2, mWood, -0.3, 3.18, -3.0);
-    // 二楼弧形挑出露台（还原图1优美曲线！）
-    const f2Arc = new THREE.Mesh(new THREE.CylinderGeometry(4.85, 4.85, 0.34, 32, 1, false, -Math.PI * 0.45, Math.PI * 0.9), mPlaster);
-    f2Arc.position.set(-0.8, 3.18, 0.1); f2Arc.castShadow = true; f2Arc.receiveShadow = true; group.add(f2Arc);
-    const f2ArcTop = new THREE.Mesh(new THREE.CylinderGeometry(4.55, 4.55, 0.05, 32, 1, false, -Math.PI * 0.45, Math.PI * 0.9), mWood);
-    f2ArcTop.position.set(-0.8, 3.36, 0.1); f2ArcTop.receiveShadow = true; group.add(f2ArcTop);
-    // 二楼弧形无框玻璃护栏 + 金属顶扶手
-    const gRail2 = new THREE.Mesh(new THREE.CylinderGeometry(4.72, 4.72, 0.92, 32, 1, true, -Math.PI * 0.43, Math.PI * 0.86), mGlass);
-    gRail2.position.set(-0.8, 3.82, 0.1); group.add(gRail2);
-    const topBar2 = new THREE.Mesh(new THREE.TorusGeometry(4.72, 0.045, 8, 36, Math.PI * 0.86), mMetal);
-    topBar2.rotation.x = Math.PI / 2; topBar2.rotation.z = Math.PI * 0.07;
-    topBar2.position.set(-0.8, 4.28, 0.1); group.add(topBar2);
-    // 二楼弧形下沉休闲沙发座 + 单人休闲椅
-    const arcBench = new THREE.Mesh(new THREE.TorusGeometry(1.75, 0.32, 10, 24, Math.PI * 1.1), mPlaster);
-    arcBench.rotation.x = Math.PI / 2; arcBench.rotation.z = -0.3;
-    arcBench.position.set(-1.1, 3.62, 0.45); arcBench.castShadow = true; group.add(arcBench);
-    box(0.82, 0.72, 0.78, mSofa, -0.7, 3.75, 0.15);
+    // ===== 2. 建筑主体外壳（6 大电影级建筑体系，彻底告别千篇一律） =====
+    const H2 = floors === 2 ? 6.35 : 3.9;
+    const F2Y = 3.22;
 
-    // ===== 6. 二楼左侧：全木质温暖大主卧（大床 + 三个软枕 + 木饰墙 + 暖光） =====
-    box(0.24, 2.7, 5.4, mWarmWood, -0.05, 4.65, -4.4); // 卧室木隔断墙
-    box(6.6, 2.6, 0.2, mWarmWood, -3.7, 4.65, -6.85);  // 卧室床头木护墙板
-    box(2.9, 0.56, 3.2, mBed, -4.4, 3.62, -4.8);       // 双人大床
-    box(2.95, 1.05, 0.22, mWarmWood, -4.4, 4.15, -6.42); // 床头板
-    [-5.1, -4.4, -3.7].forEach(px => box(0.62, 0.24, 0.45, mPillow, px, 3.98, -6.02)); // 3 个软枕
-    box(0.65, 0.58, 0.55, mWarmWood, -6.35, 3.64, -5.9); // 床头柜
-
-    // ===== 7. 二楼中区：开放木质厨房吧台 + 顶部实木格栅凉棚 =====
-    box(2.9, 2.4, 2.4, mDarkWood, 1.55, 4.55, -5.6);
-    box(2.6, 0.9, 0.75, mWarmWood, 1.55, 3.80, -4.5); // 橱柜台面
-    // 顶部木质格栅凉棚（还原图1最上方超有设计感的木条格栅！）
-    for (let i = 0; i < 6; i++) {
-      box(3.1, 0.16, 0.28, mWarmWood, 1.55, 6.22, -6.6 + i * 0.48);
+    if (arch === 'gable_cabin') {
+      // 🏡 北欧/山林尖顶原木小屋（人字坡屋顶 + 露木梁 + 石质烟囱 + 暖光老虎窗）
+      box(14.2, 0.34, 9.4, mWood, -0.2, 0.14, -2.4);
+      box(14.2, 3.8, 0.48, mPlaster, -0.2, 2.0, -7.0);
+      box(0.48, 3.8, 9.4, mPlaster, -7.2, 2.0, -2.4);
+      // 人字山墙（后墙三角）
+      const tri = new THREE.Shape();
+      tri.moveTo(-7.1, 0); tri.lineTo(7.1, 0); tri.lineTo(0, 4.4); tri.closePath();
+      const gable = new THREE.Mesh(new THREE.ShapeGeometry(tri), mWarmWood);
+      gable.position.set(-0.2, 3.85, -6.95); group.add(gable);
+      // 左侧完整坡屋顶 + 右侧齐脊半檐（精准交汇于屋脊无悬空！）
+      const slopeLen = Math.hypot(7.2, 4.4), slopeAng = Math.atan2(4.4, 7.2);
+      const roofL = new THREE.Mesh(new THREE.BoxGeometry(slopeLen, 0.26, 9.9), mRoof);
+      roofL.position.set(-3.8, 6.08, -2.35); roofL.rotation.z = slopeAng; roofL.castShadow = true; roofL.receiveShadow = true; group.add(roofL);
+      const rightLen = 3.6;
+      const roofEaveR = new THREE.Mesh(new THREE.BoxGeometry(rightLen, 0.26, 9.9), mRoof);
+      roofEaveR.position.set(-0.2 + (rightLen / 2) * Math.cos(slopeAng), 8.28 - (rightLen / 2) * Math.sin(slopeAng), -2.35);
+      roofEaveR.rotation.z = -slopeAng; roofEaveR.castShadow = true; group.add(roofEaveR);
+      // 屋顶石质烟囱
+      box(1.1, 2.2, 1.1, new THREE.MeshStandardMaterial({ color: 0xa49488, roughness: 0.88 }), -3.4, 7.35, -4.6);
+      // 木质露台前廊（位于室内地毯之外，零重叠！）
+      box(13.6, 0.18, 1.8, mWarmWood, -0.2, 0.09, 3.2);
+      if (floors === 2) {
+        box(7.8, 0.28, 7.6, mWood, -3.2, F2Y, -3.2);
+        box(7.6, 0.85, 0.08, mWarmWood, -3.2, F2Y + 0.55, 0.6);
+      }
+    } else if (arch === 'glass_pavilion') {
+      // 🌊 弧形全景落地玻璃海景房（270° 落地玻璃幕墙 + 悬浮曲面屋檐 + 木甲板）
+      const octBase = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 7.4, 0.34, 36), mWood);
+      octBase.position.set(-0.4, 0.15, -1.6); octBase.receiveShadow = true; group.add(octBase);
+      // 后弧形白墙 + 落地玻璃幕墙 + 纤细金属立柱
+      const backArc = new THREE.Mesh(new THREE.CylinderGeometry(7.05, 7.05, 4.1, 36, 1, true, Math.PI * 0.65, Math.PI * 0.72), mPlaster);
+      backArc.position.set(-0.4, 2.2, -1.6); backArc.material.side = THREE.DoubleSide; group.add(backArc);
+      const glassArc = new THREE.Mesh(new THREE.CylinderGeometry(6.95, 6.95, 3.85, 36, 1, true, -Math.PI * 0.35, Math.PI * 1.0), mGlass);
+      glassArc.position.set(-0.4, 2.15, -1.6); group.add(glassArc);
+      for (let i = 0; i < 6; i++) {
+        const a = -Math.PI * 0.3 + i * (Math.PI * 0.2);
+        box(0.11, 4.0, 0.11, mMetal, -0.4 + Math.sin(a) * 6.95, 2.2, -1.6 + Math.cos(a) * 6.95, false);
+      }
+      // 悬浮曲面半敞开白色屋檐
+      const roofRing = new THREE.Mesh(new THREE.CylinderGeometry(7.35, 7.35, 0.26, 36, 1, false, Math.PI * 0.55, Math.PI * 0.95), mPlaster);
+      roofRing.position.set(-0.4, 4.25, -1.6); roofRing.castShadow = true; group.add(roofRing);
+      if (floors === 2) {
+        const f2Deck = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 5.6, 0.28, 32, 1, false, Math.PI * 0.6, Math.PI * 0.8), mWood);
+        f2Deck.position.set(-0.4, F2Y, -1.6); group.add(f2Deck);
+      }
+    } else if (arch === 'courtyard_single') {
+      // 🏯 静谧单层日式/北欧 L 形庭院平层（缘侧木廊 + 暖光格栅移门 + 樱花庭院）
+      box(14.4, 0.32, 8.6, mWood, -0.2, 0.14, -2.8);
+      box(14.6, 4.1, 0.48, mPlaster, -0.2, 2.15, -7.1);
+      box(0.48, 4.1, 9.2, mPlaster, -7.3, 2.15, -2.7);
+      box(0.48, 4.1, 6.0, mPlaster, 6.9, 2.15, -4.1);
+      // 精致挑出木檐屋顶（半敞开便于俯视室内）
+      box(8.0, 0.24, 6.2, mRoof, -3.5, 4.25, -4.3);
+      // 缘侧木走廊 + 格栅暖光拉门
+      box(13.8, 0.22, 2.0, mWarmWood, -0.2, 0.11, 2.3);
+      box(3.8, 2.7, 0.12, mWarmGlass, 3.8, 1.55, -6.82, false);
+      for (let i = 0; i < 5; i++) box(0.08, 2.7, 0.14, mWarmWood, 2.0 + i * 0.9, 1.55, -6.78, false);
+    } else if (arch === 'european_manor') {
+      // 🏰 欧式浪漫庄园别墅（拱形暖光大窗 + 古典柱饰 + 雕花阳台 + 坡檐）
+      box(14.6, 0.32, 9.0, mWood, -0.2, 0.14, -2.6);
+      box(14.8, H2, 0.56, mPlaster, -0.2, H2 / 2, -7.1);
+      box(0.56, H2, 9.6, mPlaster, -7.4, H2 / 2, -2.5);
+      box(0.56, H2, 9.6, mPlaster, 7.0, H2 / 2, -2.5);
+      // 古典立柱 + 檐口线脚
+      [-7.2, -2.2, 2.4, 6.8].forEach(px => {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, H2, 14), mPlaster);
+        col.position.set(px, H2 / 2, -6.75); col.castShadow = true; group.add(col);
+      });
+      box(15.2, 0.36, 0.9, mRoof, -0.2, H2 + 0.12, -7.0);
+      // 拱形暖光玻璃窗
+      [-4.6, 4.6].forEach(wx => {
+        box(2.0, 2.1, 0.14, mWarmGlass, wx, 1.6, -6.78, false);
+        const archTop = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 0.14, 20, 1, false, 0, Math.PI), mWarmGlass);
+        archTop.rotation.z = Math.PI / 2; archTop.rotation.y = Math.PI / 2; archTop.position.set(wx, 2.65, -6.78); group.add(archTop);
+      });
+      if (floors === 2) {
+        box(14.0, 0.32, 8.2, mWood, -0.2, F2Y, -3.0);
+        // 朱丽叶雕花阳台护栏
+        box(13.6, 0.12, 0.16, mPlaster, -0.2, F2Y + 1.02, 1.0);
+        for (let i = -6.4; i <= 6.4; i += 0.95) {
+          const bal = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.9, 8), mPlaster);
+          bal.position.set(i, F2Y + 0.55, 1.0); group.add(bal);
+        }
+      }
+    } else if (arch === 'modern_duplex') {
+      // 🏢 极简现代悬挑复式 Loft
+      box(14.6, 0.32, 9.0, mWood, -0.2, 0.14, -2.6);
+      box(14.8, H2, 0.52, mPlaster, -0.2, H2 / 2, -7.1);
+      box(0.52, H2, 9.4, mPlaster, -7.4, H2 / 2, -2.6);
+      box(0.52, H2, 9.4, mPlaster, 7.0, H2 / 2, -2.6);
+      // 大面落地黑框暖光窗
+      box(4.8, 4.8, 0.12, mWarmGlass, -3.5, 2.8, -6.82, false);
+      box(0.10, 4.9, 0.14, mMetal, -3.5, 2.8, -6.78, false);
+      box(4.9, 0.10, 0.14, mMetal, -3.5, 2.8, -6.78, false);
+      if (floors === 2) {
+        box(10.6, 0.34, 6.2, mWood, -1.8, F2Y, -3.9);
+        box(10.6, 0.92, 0.08, mGlass, -1.8, F2Y + 0.62, -0.82, false);
+        box(10.6, 0.07, 0.10, mMetal, -1.8, F2Y + 1.08, -0.82, false);
+      }
+      if (feat.hasPergola) {
+        for (let i = 0; i < 6; i++) box(5.4, 0.14, 0.24, mWarmWood, 2.4, H2 + 0.15, -6.4 + i * 0.55);
+      }
+    } else {
+      // 🌿 courtyard_villa（1:1 电影级庭院双层弧形微缩别墅！）
+      box(14.8, 6.35, 0.56, mPlaster, -0.3, 3.18, -7.2);
+      box(0.56, 6.35, 8.9, mPlaster, -7.45, 3.18, -3.0);
+      box(0.56, 6.35, 11.4, mPlaster, 6.85, 3.18, -1.7);
+      // 左侧卧室上方洁白平屋顶（精准进深，从默认视角也能完整看到卧室大床、三软枕与床头暖光灯带！）
+      box(7.85, 0.32, 4.75, mPlaster, -3.72, 6.22, -5.12);
+      const roofCap = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.34, 14), mChrome);
+      roofCap.rotation.z = Math.PI / 2; roofCap.position.set(-3.8, 6.50, -5.8); group.add(roofCap);
+      // 右前落地暖光黑框玻璃房（电影级暖光溢出！）
+      box(0.46, 4.45, 4.35, mPlaster, 6.85, 2.22, 3.9);
+      const winGlow = new THREE.Mesh(new THREE.PlaneGeometry(3.75, 3.65), mWarmGlass);
+      winGlow.rotation.y = Math.PI / 2; winGlow.position.set(7.10, 2.15, 3.9); group.add(winGlow);
+      const winGlowIn = new THREE.Mesh(new THREE.PlaneGeometry(3.75, 3.65), mWarmGlass);
+      winGlowIn.rotation.y = -Math.PI / 2; winGlowIn.position.set(6.58, 2.15, 3.9); group.add(winGlowIn);
+      box(0.12, 3.8, 0.12, mMetal, 7.13, 2.15, 2.02, false);
+      box(0.12, 3.8, 0.12, mMetal, 7.13, 2.15, 5.78, false);
+      box(0.12, 3.8, 0.10, mMetal, 7.13, 2.15, 3.9, false);
+      box(0.12, 0.12, 3.9, mMetal, 7.13, 4.02, 3.9, false);
+      box(0.12, 0.12, 3.9, mMetal, 7.13, 0.28, 3.9, false);
+      // 一楼主体木地板 + 前凸优美弧形白底座
+      box(13.9, 0.24, 8.7, mWood, -0.3, 0.12, -2.7);
+      const f1Arc = new THREE.Mesh(new THREE.CylinderGeometry(5.25, 5.45, 0.30, 36, 1, false, -Math.PI * 0.45, Math.PI * 0.9), mPlaster);
+      f1Arc.position.set(-0.6, 0.15, 0.4); f1Arc.receiveShadow = true; group.add(f1Arc);
+      if (feat.hasGlassRail !== false) {
+        const gRail1 = new THREE.Mesh(new THREE.CylinderGeometry(4.98, 4.98, 1.02, 36, 1, true, -Math.PI * 0.42, Math.PI * 0.84), mGlass);
+        gRail1.position.set(-0.6, 0.82, 0.4); group.add(gRail1);
+        const topBar1 = new THREE.Mesh(new THREE.TorusGeometry(4.98, 0.036, 8, 36, Math.PI * 0.84), mChrome);
+        topBar1.rotation.x = Math.PI / 2; topBar1.rotation.z = Math.PI * 0.08; topBar1.position.set(-0.6, 1.33, 0.4); group.add(topBar1);
+      }
+      // 二楼悬挑弧形楼板 + 弧形无框玻璃大露台 + 发光露台边点
+      if (floors === 2) {
+        box(13.9, 0.34, 8.2, mWood, -0.3, F2Y, -3.0);
+        const f2Arc = new THREE.Mesh(new THREE.CylinderGeometry(4.9, 4.9, 0.34, 36, 1, false, -Math.PI * 0.45, Math.PI * 0.9), mPlaster);
+        f2Arc.position.set(-0.8, F2Y, 0.15); f2Arc.castShadow = true; f2Arc.receiveShadow = true; group.add(f2Arc);
+        const f2ArcTop = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 4.6, 0.05, 36, 1, false, -Math.PI * 0.45, Math.PI * 0.9), mWood);
+        f2ArcTop.position.set(-0.8, F2Y + 0.18, 0.15); f2ArcTop.receiveShadow = true; group.add(f2ArcTop);
+        if (feat.hasGlassRail !== false) {
+          const gRail2 = new THREE.Mesh(new THREE.CylinderGeometry(4.76, 4.76, 0.94, 36, 1, true, -Math.PI * 0.43, Math.PI * 0.86), mGlass);
+          gRail2.position.set(-0.8, F2Y + 0.64, 0.15); group.add(gRail2);
+          const topBar2 = new THREE.Mesh(new THREE.TorusGeometry(4.76, 0.042, 8, 40, Math.PI * 0.86), mChrome);
+          topBar2.rotation.x = Math.PI / 2; topBar2.rotation.z = Math.PI * 0.07; topBar2.position.set(-0.8, F2Y + 1.11, 0.15); group.add(topBar2);
+        }
+        // 露台暖光氛围地脚灯
+        [-3.9, -1.6, 0.8, 3.0].forEach(gx => {
+          const dot = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), mGlow);
+          dot.position.set(gx, F2Y + 0.24, 3.6 - Math.abs(gx + 0.8) * 0.38); group.add(dot);
+        });
+      }
     }
 
-    // ===== 8. 二楼右侧：阳光圆桌小餐厅 + 花架盆栽 =====
-    const dTable = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, 0.08, 22), mPlaster);
-    dTable.position.set(4.0, 4.02, -3.8); dTable.castShadow = true; group.add(dTable);
-    const dLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.22, 0.7, 12), mWarmWood);
-    dLeg.position.set(4.0, 3.68, -3.8); group.add(dLeg);
-    [[3.0, -3.8], [5.0, -3.8], [4.0, -2.85]].forEach(([cx, cz]) => box(0.45, 0.52, 0.45, mPlaster, cx, 3.60, cz));
-    box(2.6, 0.92, 0.68, mWarmWood, 5.2, 3.82, -1.6); // 餐边绿植柜
-    // 柜顶绿植小盆栽
-    [4.4, 5.2, 6.0].forEach(gx => {
-      const pot = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 10), new THREE.MeshStandardMaterial({ color: 0x5d823b, roughness: 0.85 }));
-      pot.position.set(gx, 4.55, -1.6); pot.castShadow = true; group.add(pot);
-    });
+    // ===== 3. 楼梯系统（左侧 11 级曲线白楼梯 / 右侧悬浮原木楼梯 / 旋转楼梯） =====
+    if (floors === 2 && feat.stairsStyle !== 'none') {
+      if (feat.stairsStyle === 'left_curved') {
+        for (let i = 0; i < 11; i++) {
+          const t = i / 10;
+          const step = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.30, 0.62), mPlaster);
+          step.position.set(-6.15 + Math.sin(t * 0.85) * 0.46, 0.22 + i * 0.285, 3.85 - i * 0.52);
+          step.rotation.y = 0.22 - t * 0.18;
+          step.castShadow = true; step.receiveShadow = true;
+          group.add(step);
+        }
+      } else if (feat.stairsStyle === 'spiral') {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 3.6, 12), mMetal);
+        pole.position.set(5.4, 1.8, 1.2); group.add(pole);
+        for (let i = 0; i < 12; i++) {
+          const a = i * 0.45;
+          const tread = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.12, 0.52), mWarmWood);
+          tread.position.set(5.4 + Math.cos(a) * 0.68, 0.28 + i * 0.27, 1.2 + Math.sin(a) * 0.68);
+          tread.rotation.y = -a; tread.castShadow = true; group.add(tread);
+        }
+      } else {
+        for (let i = 0; i < 10; i++) {
+          box(1.65, 0.13, 0.52, mWarmWood, 5.4, 0.34 + i * 0.30, 3.2 - i * 0.46);
+        }
+      }
+    }
 
-    // ===== 9. 庭院真实层次树木 + 景石 + 发光小草坪灯（图1同款治愈微缩氛围！） =====
-    const treeSpecs = [
-      [-8.0, 0, -2.2, 4.2, 0x456232],
-      [-0.6, 0, 7.6, 3.8, 0x4c6b36],
-      [6.4, 0, 5.8, 4.4, 0x56773d],
-      [8.0, 0, 2.2, 3.9, 0x446030],
-      [-5.6, 0, 5.4, 2.2, 0x628246],
+    // ===== 4. 电影级模块化精装房间系统（根据照片识别的 rooms[] 精准摆放 + 独立暖光！） =====
+    const rooms = (Array.isArray(bp.rooms) && bp.rooms.length) ? bp.rooms : DEFAULT_VILLA_BLUEPRINT.rooms;
+    const placedTypes = new Set();
+
+    const buildRoomModule = rm => {
+      const fy = (rm.floor === 2 && floors === 2) ? (F2Y + 0.18) : 0.24;
+      const key = `${rm.type}_${rm.floor}`;
+      if (placedTypes.has(key)) return;
+      placedTypes.add(key);
+
+      if (rm.type === 'sunken_living' || rm.type === 'living') {
+        const rugMat = rm.color ? new THREE.MeshStandardMaterial({ map: makeRugTex(rm.color), roughness: 0.92 }) : mRedRug;
+        const rug = new THREE.Mesh(new THREE.CylinderGeometry(2.75, 2.75, 0.06, 32), rugMat);
+        rug.position.set(-0.7, fy + 0.09, -0.15); rug.receiveShadow = true; group.add(rug);
+        // 弧形布艺大沙发 + 抱枕 + 胡桃木茶几 + 精致茶具 + 暖光电视柜
+        box(3.5, 0.52, 1.15, mSofa, -0.9, fy + 0.32, -1.85);
+        box(3.5, 0.92, 0.26, mSofa, -0.9, fy + 0.62, -2.32);
+        [-2.0, -0.9, 0.2].forEach(px => box(0.45, 0.36, 0.18, mAccent, px, fy + 0.64, -2.05));
+        box(1.55, 0.34, 0.95, mDarkWood, -0.75, fy + 0.28, -0.05);
+        // 茶几小茶壶
+        const pot = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), mPlaster);
+        pot.position.set(-0.75, fy + 0.54, -0.05); group.add(pot);
+        // 暖光悬浮电视矮柜
+        box(2.55, 0.78, 0.52, mWarmWood, 1.85, fy + 0.45, 0.85);
+        box(2.2, 0.06, 0.08, mGlow, 1.85, fy + 0.88, 0.85, false);
+        const l1 = new THREE.PointLight(lightCol, 2.1 * glowBoost, 14);
+        l1.position.set(-0.5, fy + 2.3, -0.2); group.add(l1);
+      } else if (rm.type === 'bedroom') {
+        const bx = rm.pos === 'back_right' ? 3.8 : -4.2;
+        const bz = -4.8;
+        // 温暖全木饰面卧室盒体
+        box(0.22, 2.65, 5.2, mWarmWood, bx > 0 ? bx - 3.3 : bx + 3.95, fy + 1.32, bz + 0.4);
+        box(6.2, 2.6, 0.20, mWarmWood, bx + (bx > 0 ? -0.1 : 0.5), fy + 1.32, -6.85);
+        // 卧室暖光氛围灯带（嵌入床头板后，呈现图1同款暖金柔光！）
+        box(3.3, 0.12, 0.08, mGlow, bx, fy + 1.32, -6.68, false);
+        // 双人大床 + 折叠盖毯 + 3 个饱满软枕 + 床头柜 + 发光小台灯
+        box(3.0, 0.52, 3.25, mBed, bx, fy + 0.28, bz);
+        box(3.04, 0.18, 1.15, mThrow, bx, fy + 0.48, bz + 0.95);
+        box(3.08, 1.08, 0.22, mWarmWood, bx, fy + 0.82, -6.42);
+        [bx - 0.78, bx, bx + 0.78].forEach(px => box(0.64, 0.24, 0.46, mPillow, px, fy + 0.64, -6.0));
+        box(0.68, 0.56, 0.56, mWarmWood, bx - 1.98, fy + 0.30, -5.9);
+        const lampShade = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.26, 12), mGlow);
+        lampShade.position.set(bx - 1.98, fy + 0.84, -5.9); group.add(lampShade);
+        const lBed = new THREE.PointLight(lightCol, 2.3 * glowBoost, 13);
+        lBed.position.set(bx + 0.4, fy + 2.15, bz + 0.4); group.add(lBed);
+      } else if (rm.type === 'kitchen') {
+        // 开放暖光木质小厨房 / 咖啡吧（彻底告别暗沉黑块！明亮木搁架 + 发光橱柜灯带 + 顶部实木凉棚）
+        const kx = 1.55, kz = -5.4;
+        box(2.95, 2.45, 0.16, mPlaster, kx, fy + 1.25, -6.82); // 亮白背景墙
+        box(0.16, 2.45, 2.35, mWarmWood, kx - 1.45, fy + 1.25, kz - 0.25);
+        box(0.16, 2.45, 2.35, mWarmWood, kx + 1.45, fy + 1.25, kz - 0.25);
+        box(2.75, 0.86, 0.95, mWarmWood, kx, fy + 0.45, -6.15); // 实木操作台
+        box(2.75, 0.09, 1.0, mPlaster, kx, fy + 0.91, -6.15);   // 白色岩板台面
+        // 发光暖金吊柜灯带 + 两层开放原木搁架 + 迷你咖啡杯/碗碟
+        box(2.55, 0.08, 0.10, mGlow, kx, fy + 1.52, -6.68, false);
+        box(2.65, 0.10, 0.52, mWarmWood, kx, fy + 1.62, -6.48);
+        box(2.65, 0.10, 0.52, mWarmWood, kx, fy + 2.15, -6.48);
+        [-0.8, -0.2, 0.45, 0.95].forEach((cx, idx) => {
+          const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.22, 10), idx % 2 === 0 ? mPlaster : mAccent);
+          cup.position.set(kx + cx, fy + 1.78, -6.45); group.add(cup);
+        });
+        // 前方迷你中岛小吧台 + 顶部 6 条实木格栅凉棚
+        box(2.4, 0.78, 0.52, mWarmWood, kx, fy + 0.40, -4.45);
+        if (feat.hasPergola !== false) {
+          for (let i = 0; i < 6; i++) box(3.25, 0.16, 0.28, mWarmWood, kx, fy + 2.86, -6.65 + i * 0.48);
+        }
+        const lKit = new THREE.PointLight(lightCol, 2.0 * glowBoost, 11);
+        lKit.position.set(kx, fy + 2.1, kz + 0.3); group.add(lKit);
+      } else if (rm.type === 'dining') {
+        const dx = 4.35, dz = -3.7;
+        const dTable = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.08, 24), mPlaster);
+        dTable.position.set(dx, fy + 0.72, dz); dTable.castShadow = true; group.add(dTable);
+        const dLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.22, 0.68, 12), mWarmWood);
+        dLeg.position.set(dx, fy + 0.36, dz); group.add(dLeg);
+        [[dx - 1.05, dz], [dx + 1.05, dz], [dx, dz + 0.98]].forEach(([cx, cz]) => {
+          box(0.46, 0.44, 0.46, mPlaster, cx, fy + 0.24, cz);
+          box(0.46, 0.42, 0.09, mPlaster, cx, fy + 0.56, cz + (cz > dz ? 0.20 : 0));
+        });
+        // 餐边木质绿植柜 + 层次盆栽
+        box(2.6, 0.90, 0.66, mWarmWood, 5.15, fy + 0.46, -1.45);
+        [4.25, 5.15, 6.0].forEach((gx, idx) => {
+          const potBase = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.14, 0.24, 10), mPlaster);
+          potBase.position.set(gx, fy + 1.02, -1.45); group.add(potBase);
+          const leaf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.32 + idx * 0.04, 1), new THREE.MeshStandardMaterial({ color: idx === 1 ? 0x4d7c36 : 0x659246, roughness: 0.8 }));
+          leaf.position.set(gx, fy + 1.32, -1.45); leaf.castShadow = true; group.add(leaf);
+        });
+      } else if (rm.type === 'balcony_lounge') {
+        // 二楼弧形露台雕塑沙发座 + 精致单人休闲躺椅 + 圆形小边几
+        const arcBench = new THREE.Mesh(new THREE.TorusGeometry(1.72, 0.28, 12, 28, Math.PI * 1.12), mPlaster);
+        arcBench.rotation.x = Math.PI / 2; arcBench.rotation.z = -0.32;
+        arcBench.position.set(-1.05, fy + 0.26, 0.48); arcBench.castShadow = true; group.add(arcBench);
+        // 设计师休闲躺椅（座垫+微仰靠背+木腿）
+        const chG = new THREE.Group();
+        chG.position.set(-0.68, fy, 0.12); chG.rotation.y = 0.4;
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.16, 0.68), mSofa); seat.position.y = 0.34; seat.castShadow = true; chG.add(seat);
+        const back = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.56, 0.14), mSofa); back.position.set(0, 0.62, -0.28); back.rotation.x = -0.22; back.castShadow = true; chG.add(back);
+        [[-0.30, -0.26], [0.30, -0.26], [-0.30, 0.26], [0.30, 0.26]].forEach(([lx, lz]) => {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.28, 8), mWarmWood); leg.position.set(lx, 0.14, lz); chG.add(leg);
+        });
+        group.add(chG);
+        const sideTbl = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.08, 18), mWarmWood);
+        sideTbl.position.set(-1.68, fy + 0.44, 0.68); group.add(sideTbl);
+        const sideLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.12, 0.40, 10), mWarmWood);
+        sideLeg.position.set(-1.68, fy + 0.22, 0.68); group.add(sideLeg);
+      } else if (rm.type === 'study') {
+        const sx = 3.9, sz = -4.6;
+        box(2.4, 0.10, 0.95, mWarmWood, sx, fy + 0.74, sz);
+        box(0.10, 0.74, 0.85, mDarkWood, sx - 1.05, fy + 0.37, sz);
+        box(0.10, 0.74, 0.85, mDarkWood, sx + 1.05, fy + 0.37, sz);
+        box(2.5, 2.1, 0.48, mWarmWood, sx, fy + 1.08, -6.5);
+        const deskLamp = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), mGlow);
+        deskLamp.position.set(sx + 0.85, fy + 1.05, sz - 0.2); group.add(deskLamp);
+      } else if (rm.type === 'fireplace') {
+        box(2.2, 2.2, 0.95, new THREE.MeshStandardMaterial({ color: 0xa69487, roughness: 0.9 }), 0, fy + 1.1, -6.4);
+        const fire = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.65, 8), new THREE.MeshBasicMaterial({ color: 0xff8c2b }));
+        fire.position.set(0, fy + 0.48, -5.92); group.add(fire);
+        const lFire = new THREE.PointLight(0xff8c2b, 2.2 * glowBoost, 12);
+        lFire.position.set(0, fy + 0.9, -5.5); group.add(lFire);
+      } else if (rm.type === 'bath') {
+        const tub = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.82, 0.68, 22), mPlaster);
+        tub.scale.set(1.45, 1, 0.92); tub.position.set(4.1, fy + 0.36, -4.6); tub.castShadow = true; group.add(tub);
+        const wtr = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.84, 0.05, 20), new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.15 }));
+        wtr.scale.set(1.42, 1, 0.88); wtr.position.set(4.1, fy + 0.62, -4.6); group.add(wtr);
+      } else if (rm.type === 'tea_room') {
+        box(3.4, 0.08, 3.0, new THREE.MeshStandardMaterial({ color: 0xd9cfa2, roughness: 0.9 }), 3.8, fy + 0.06, -4.0);
+        box(1.5, 0.32, 1.05, mDarkWood, 3.8, fy + 0.24, -4.0);
+        [-1.05, 1.05].forEach(ox => box(0.55, 0.12, 0.55, mAccent, 3.8 + ox, fy + 0.14, -4.0));
+      } else if (rm.type === 'music_corner') {
+        box(1.85, 1.18, 0.72, mMetal, 4.2, fy + 0.62, -5.6);
+        box(1.75, 0.12, 0.34, mPlaster, 4.2, fy + 0.72, -5.18);
+      }
+    };
+
+    rooms.forEach(buildRoomModule);
+
+    // ===== 5. 庭院层次树丛 + 景石 + 暖光小路灯 + 照片识别出的特色小景 =====
+    const treeCount = Math.max(0, Math.min(6, Number(feat.treeCount ?? 5)));
+    const treeStyle = feat.treeStyle || 'bonsai';
+    const treeSpots = [
+      [-8.0, 0, -2.1, 4.3],
+      [-0.7, 0, 7.6, 3.9],
+      [6.6, 0, 5.9, 4.4],
+      [8.1, 0, 2.0, 3.8],
+      [-5.8, 0, 5.5, 2.5],
+      [7.8, 0, -4.6, 3.4],
     ];
-    treeSpecs.forEach(([tx, ty, tz, th, col]) => {
-      const tr = makeGardenTree(th, col);
-      tr.position.set(tx, ty, tz);
+    for (let i = 0; i < treeCount; i++) {
+      const [tx, ty, tz, th] = treeSpots[i];
+      // 若有泳池则微调右前树木避免插进泳池
+      const adjZ = (feat.hasPool && tx > 2 && tz > 3.5) ? 7.7 : tz;
+      const tr = makeGardenTree(th, treeStyle);
+      tr.position.set(tx, ty, adjZ);
       group.add(tr);
-    });
-    // 散落小景石 & 暖光草坪小柱灯
-    const rockMat = new THREE.MeshStandardMaterial({ color: 0x8a8278, roughness: 0.92 });
-    [[-6.8, 4.4, 0.42], [-4.5, 6.8, 0.36], [-2.5, 7.2, 0.30], [1.6, 7.5, 0.34], [6.8, 7.0, 0.4]].forEach(([rx, rz, rr]) => {
+    }
+
+    // 自然景石 + 花丛灌木（自动避开泳池）
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0x8e867c, roughness: 0.92 });
+    [[-6.9, 4.5, 0.42], [-4.6, 6.9, 0.34], [-2.5, 7.3, 0.28], [1.6, 7.6, 0.32], [6.9, 7.2, 0.38]].forEach(([rx, rz, rr]) => {
+      if (feat.hasPool && rx > -0.6 && rx < 6.0 && rz > 4.2 && rz < 8.1) return;
       const rk = new THREE.Mesh(new THREE.DodecahedronGeometry(rr, 0), rockMat);
-      rk.scale.set(1.2, 0.65, 1.0); rk.position.set(rx, 0.16, rz); rk.castShadow = true; group.add(rk);
+      rk.scale.set(1.25, 0.62, 1.0); rk.position.set(rx, 0.15, rz); rk.castShadow = true; group.add(rk);
     });
-    [[-4.2, 5.8], [-1.8, 6.4], [1.9, 6.4], [5.4, 6.8]].forEach(([lx, lz]) => {
-      box(0.10, 0.55, 0.10, mDarkWood, lx, 0.30, lz, false);
+    // 庭院暖光小柱灯（自动避开泳池区域）
+    const lanternSpots = [[-4.3, 5.8], [-1.9, 6.5], [1.8, 6.5], [5.4, 6.9], [-6.6, 2.2], [5.8, 3.2]];
+    const lCnt = Math.max(3, Math.min(6, Number(feat.lanternCount || 4)));
+    for (let i = 0; i < lCnt; i++) {
+      const [lx, lz] = lanternSpots[i];
+      if (feat.hasPool && lx > -0.6 && lx < 6.0 && lz > 4.2 && lz < 8.1) continue;
+      box(0.10, 0.56, 0.10, mDarkWood, lx, 0.30, lz, false);
       const tip = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), mGlow);
       tip.position.set(lx, 0.62, lz); group.add(tip);
-    });
-
-    // ===== 10. 三点真实分层暖光照明（一楼客厅暖光 + 二楼主卧暖光 + 露台柔光） =====
-    const isNight = wb.isDay === 0;
-    const l1 = new THREE.PointLight(0xffcf87, isNight ? 1.8 : 1.15, 16);
-    l1.position.set(-0.6, 2.6, -0.5); group.add(l1);
-    const l2 = new THREE.PointLight(0xffdda6, isNight ? 1.7 : 1.05, 16);
-    l2.position.set(-3.6, 5.4, -4.6); group.add(l2);
-    const l3 = new THREE.PointLight(0xffe7bd, isNight ? 1.4 : 0.85, 18);
-    l3.position.set(3.4, 5.6, -2.5); group.add(l3);
-  }
-
-  // ==================== 其他 3 种真实 3D 户型 + 真 .GLB 模型加载 ====================
-  function buildAltArchitectures(group, arch, bg, wb) {
-    const mWall = new THREE.MeshStandardMaterial({ color: new THREE.Color(bg.wallColor || '#faf4ec'), roughness: 0.75, side: THREE.FrontSide });
-    const mFloor = new THREE.MeshStandardMaterial({ map: makeWoodFloorTex(bg.floorColor || '#dec5a4'), roughness: 0.48 });
-    const mSlab = new THREE.MeshStandardMaterial({ color: 0xe6d6c6, roughness: 0.78 });
-    const mOak = new THREE.MeshStandardMaterial({ color: 0xc59262, roughness: 0.52 });
-    const mGlass = new THREE.MeshStandardMaterial({ color: 0xdbeafe, transparent: true, opacity: 0.28, roughness: 0.08 });
-
-    if (arch === 'bay_sea') {
-      const oct = new THREE.Mesh(new THREE.CylinderGeometry(9.2, 9.5, 0.56, 8), [mSlab, mFloor, mSlab]);
-      oct.position.y = -0.28; oct.receiveShadow = true; group.add(oct);
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(12, 0.35, 4.4), mOak);
-      deck.position.set(0, -0.22, -8.8); deck.receiveShadow = true; group.add(deck);
-      const skyTex = makeSkyTexture(wb);
-      for (let i = 0; i < 5; i++) {
-        const ang = -Math.PI * 0.85 + i * (Math.PI * 0.425);
-        const pane = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 6.8), new THREE.MeshBasicMaterial({ map: skyTex }));
-        pane.position.set(Math.sin(ang) * 8.4, 3.6, Math.cos(ang) * 8.4); pane.lookAt(0, 3.6, 0); group.add(pane);
-      }
-    } else if (arch === 'attic_cabin') {
-      const W = 15.6, D = 14, sideH = 4.2, peakH = 8.8;
-      const fl = new THREE.Mesh(new THREE.BoxGeometry(W + 0.4, 0.56, D + 0.4), [mSlab, mSlab, mFloor, mSlab, mSlab, mSlab]);
-      fl.position.y = -0.28; fl.receiveShadow = true; group.add(fl);
-      const shape = new THREE.Shape();
-      shape.moveTo(-W / 2, 0); shape.lineTo(W / 2, 0); shape.lineTo(W / 2, sideH); shape.lineTo(0, peakH); shape.lineTo(-W / 2, sideH); shape.closePath();
-      const gb = new THREE.Mesh(new THREE.ShapeGeometry(shape), mWall); gb.position.z = -D / 2; group.add(gb);
-      const lw = new THREE.Mesh(new THREE.PlaneGeometry(D, sideH), mWall); lw.position.set(-W / 2, sideH / 2, 0); lw.rotation.y = Math.PI / 2; group.add(lw);
-      const slopeLen = Math.hypot(W / 2, peakH - sideH), slopeAng = Math.atan2(peakH - sideH, W / 2);
-      const roof = new THREE.Mesh(new THREE.PlaneGeometry(slopeLen, D), new THREE.MeshStandardMaterial({ color: 0xe7cfa8, roughness: 0.72, side: THREE.FrontSide }));
-      roof.position.set(-W / 4, (sideH + peakH) / 2, 0); roof.rotation.x = Math.PI / 2; roof.rotation.y = slopeAng; group.add(roof);
-      [-4, 0, 4].forEach(z => { const b = new THREE.Mesh(new THREE.BoxGeometry(W - 0.4, 0.28, 0.28), mOak); b.position.set(0, sideH + 0.4, z); group.add(b); });
-    } else {
-      // loft_duplex
-      const W = 16, H = 9.0, D = 14;
-      const fl = new THREE.Mesh(new THREE.BoxGeometry(W + 0.4, 0.56, D + 0.4), [mSlab, mSlab, mFloor, mSlab, mSlab, mSlab]);
-      fl.position.y = -0.28; fl.receiveShadow = true; group.add(fl);
-      const bw = new THREE.Mesh(new THREE.PlaneGeometry(W, H), mWall); bw.position.set(0, H / 2, -D / 2); group.add(bw);
-      const lw = new THREE.Mesh(new THREE.PlaneGeometry(D, H), mWall); lw.position.set(-W / 2, H / 2, 0); lw.rotation.y = Math.PI / 2; group.add(lw);
-      const mez = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.36, 5.4), [mSlab, mSlab, mFloor, mSlab, mSlab, mSlab]);
-      mez.position.set(2.7, 4.5, -4.3); mez.castShadow = true; mez.receiveShadow = true; group.add(mez);
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(10.5, 1.0, 0.08), mGlass); rail.position.set(2.7, 5.2, -1.65); group.add(rail);
-      for (let i = 0; i < 11; i++) {
-        const s = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.14, 0.56), mOak);
-        s.position.set(6.8, 0.38 + i * 0.40, 3.6 - i * 0.52); s.castShadow = true; group.add(s);
-      }
     }
-    const warm = new THREE.PointLight(0xffe4b5, 1.1, 32); warm.position.set(0, 7.2, 0); group.add(warm);
-  }
 
-  function loadCustomGlbIntoGroup(group, glbId, chunks) {
-    // 精美微缩木框庭院草坪底座，让照片生成的真 3D 房子像高端微缩建筑模型一样稳稳落地，企鹅与小羊可站在屋前互动
-    const rimMat = new THREE.MeshStandardMaterial({ color: 0xc28a56, roughness: 0.6 });
-    const lawnMat = new THREE.MeshStandardMaterial({ color: 0x9fc47e, roughness: 0.9 });
-    const pathMat = new THREE.MeshStandardMaterial({ color: 0xede3d5, roughness: 0.85 });
-    const baseRim = new THREE.Mesh(new THREE.BoxGeometry(19.2, 0.56, 17.6), rimMat);
-    baseRim.position.y = -0.30; baseRim.receiveShadow = true; group.add(baseRim);
-    const lawn = new THREE.Mesh(new THREE.BoxGeometry(18.5, 0.14, 16.9), lawnMat);
-    lawn.position.y = -0.05; lawn.receiveShadow = true; group.add(lawn);
-    const courtyardPad = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 7.4, 0.06, 40), pathMat);
-    courtyardPad.position.set(0, 0.02, 0.4); courtyardPad.receiveShadow = true; group.add(courtyardPad);
-
-    const fillL = new THREE.PointLight(0xfff5e4, 0.85, 36); fillL.position.set(8, 10, 9); group.add(fillL);
-    const fillR = new THREE.PointLight(0xe0f2fe, 0.65, 34); fillR.position.set(-9, 8, 7); group.add(fillR);
-
-    const buf = glbCache.get(glbId);
-    if (!buf) {
-      ensureGlbLoaded(glbId, chunks);
-      return;
-    }
-    if (!THREE.GLTFLoader) return;
-    const loader = new THREE.GLTFLoader();
-    loader.parse(buf.slice(0), '', gltf => {
-      const model = gltf.scene || gltf.scenes[0];
-      if (!model) return;
-      const box = new THREE.Box3().setFromObject(model);
-      const size = new THREE.Vector3(); box.getSize(size);
-      const center = new THREE.Vector3(); box.getCenter(center);
-      const maxDim = Math.max(0.01, size.x, size.y, size.z);
-      const sc = 13.8 / maxDim;
-      model.scale.setScalar(sc);
-      model.position.set(-center.x * sc, -box.min.y * sc + 0.05, -center.z * sc - 0.6);
-      model.traverse(n => {
-        if (n.isMesh) {
-          n.castShadow = true;
-          n.receiveShadow = true;
-          const mats = Array.isArray(n.material) ? n.material : [n.material];
-          mats.forEach(m => {
-            if (!m) return;
-            if (typeof m.metalness === 'number') m.metalness = Math.min(m.metalness, 0.18);
-            if (typeof m.roughness === 'number') m.roughness = Math.max(0.38, m.roughness);
-          });
+    // 特色附加道具（秋千 / 喷泉 / 花拱门 / 营地篝火）
+    (bp.extraProps || []).forEach(pr => {
+      if (pr.type === 'swing') {
+        box(0.12, 2.1, 0.12, mWarmWood, -5.8, 1.05, 6.6);
+        box(0.12, 2.1, 0.12, mWarmWood, -4.1, 1.05, 6.6);
+        box(1.9, 0.12, 0.12, mWarmWood, -4.95, 2.08, 6.6);
+        box(1.05, 0.10, 0.46, mPlaster, -4.95, 0.62, 6.6);
+      } else if (pr.type === 'fountain') {
+        const bsn = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.25, 0.36, 22), mPlaster);
+        bsn.position.set(3.2, 0.22, 5.2); group.add(bsn);
+        const jet = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 0.95, 12), new THREE.MeshStandardMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.78 }));
+        jet.position.set(3.2, 0.72, 5.2); group.add(jet);
+      } else if (pr.type === 'flower_arch') {
+        const arch = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.16, 10, 24, Math.PI), new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.75 }));
+        arch.position.set(0, 0.05, 6.9); group.add(arch);
+      } else if (pr.type === 'campfire') {
+        // 石圈 + 交叉木柴 + 双层火焰
+        for (let k = 0; k < 8; k++) {
+          const a = (k / 8) * Math.PI * 2;
+          const stn = new THREE.Mesh(new THREE.DodecahedronGeometry(0.16, 0), rockMat);
+          stn.position.set(3.2 + Math.cos(a) * 0.56, 0.14, 5.4 + Math.sin(a) * 0.56); group.add(stn);
         }
-      });
-      group.add(model);
-    }, () => {
-      bridge()?.toast('⚠️ 3D 房子载入失败，请换一张清晰正面的房子照片重试');
+        [0, Math.PI / 2, Math.PI / 4].forEach(ry => {
+          const log = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.76, 8), mDarkWood);
+          log.rotation.z = Math.PI / 2; log.rotation.y = ry; log.position.set(3.2, 0.16, 5.4); group.add(log);
+        });
+        const fl = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.62, 8), new THREE.MeshBasicMaterial({ color: 0xff7b1c }));
+        fl.position.set(3.2, 0.44, 5.4); group.add(fl);
+        const flIn = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.42, 8), new THREE.MeshBasicMaterial({ color: 0xffe066 }));
+        flIn.position.set(3.2, 0.38, 5.4); group.add(flIn);
+      }
     });
+
+    // 整体柔光顶补光（让整栋微缩别墅呈现摄影棚柔和通透感）
+    const topWarm = new THREE.PointLight(lightCol, 1.25 * glowBoost, 24);
+    topWarm.position.set(2.2, 6.8, 1.2); group.add(topWarm);
   }
 
   function rebuildRoomShell() {
     if (!gfx.roomGroup) return;
     while (gfx.roomGroup.children.length) gfx.roomGroup.remove(gfx.roomGroup.children[0]);
+    gfx.waterMeshes = [];
     const room = getRoom(), bg = room.bg || {};
     const arch = bg.archType || 'courtyard_villa';
     const wb = bridge() ? bridge().getWeatherBrief() : { isDay: 1, isRain: false, sunsetHigh: false };
 
-    if (arch === 'custom_glb' && bg.glbId) {
-      loadCustomGlbIntoGroup(gfx.roomGroup, bg.glbId, bg.glbChunks || 0);
-    } else if (arch === 'courtyard_villa') {
-      buildCourtyardDreamVilla(gfx.roomGroup, bg, wb);
-    } else {
-      buildAltArchitectures(gfx.roomGroup, arch, bg, wb);
-    }
+    const bp = (arch === 'photo_blueprint' && bg.blueprint)
+      ? bg.blueprint
+      : makePresetBlueprint(arch, bg);
+    buildStudioBlueprintHouse(gfx.roomGroup, bp, wb);
   }
 
   // ==================== 3D 选中脚下发光光圈 ====================
@@ -652,7 +1034,7 @@
     else { ctx.fillStyle = '#1e1b4b'; ctx.fillRect(0, 0, 512, 160); ctx.strokeStyle = '#f472b6'; ctx.lineWidth = 12; ctx.strokeRect(6, 6, 500, 148); ctx.fillStyle = '#fbcfe8'; }
     ctx.font = 'bold 48px "PingFang SC","Microsoft YaHei",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(String(it.text || '我们的小屋').slice(0, 14), 256, 82);
-    const board = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.88, 0.15), new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(c), roughness: 0.35 }));
+    const board = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.88, 0.15), new THREE.MeshStandardMaterial({ map: setSrgb(new THREE.CanvasTexture(c)), roughness: 0.35 }));
     board.position.y = 0.68; board.castShadow = true; g.add(board);
     const stand = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.14, 0.45), new THREE.MeshStandardMaterial({ color: 0xd9a77a }));
     stand.position.y = 0.07; g.add(stand);
@@ -716,7 +1098,7 @@
     if (insideView) {
       gfx.target = { x: -0.6, y: 2.2, z: -1.4 }; gfx.radius = 6.4; gfx.theta = 0.25; gfx.phi = 1.36;
     } else {
-      gfx.target = { x: 0, y: 2.2, z: 0.5 }; gfx.radius = 24.5; gfx.theta = 0.62; gfx.phi = 1.04;
+      gfx.target = { x: 0, y: 2.1, z: 0.4 }; gfx.radius = 25.4; gfx.theta = 0.48; gfx.phi = 1.01;
     }
     updateCameraPosition();
     if ($('btnToggleInside')) $('btnToggleInside').textContent = insideView ? '🏰 全景' : '🚶 走进屋内';
@@ -729,19 +1111,33 @@
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(w, h);
-    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // 电影级 ACES 胶片色调映射与 sRGB 色彩空间
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.14;
+    if (THREE.SRGBColorSpace) renderer.outputColorSpace = THREE.SRGBColorSpace;
     host.innerHTML = ''; host.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(44, w / h, 0.2, 140);
+    const camera = new THREE.PerspectiveCamera(42, w / h, 0.2, 140);
 
-    scene.add(new THREE.HemisphereLight(0xfff7ec, 0x94a3b8, 0.85));
-    const dirLight = new THREE.DirectionalLight(0xfff2dc, 0.85);
-    dirLight.position.set(14, 24, 15); dirLight.castShadow = true;
-    dirLight.shadow.mapSize.set(1024, 1024);
-    dirLight.shadow.camera.left = -15; dirLight.shadow.camera.right = 15;
-    dirLight.shadow.camera.top = 15; dirLight.shadow.camera.bottom = -15;
-    scene.add(dirLight);
+    // 摄影棚三点柔光：暖象牙半球漫反射 + 柔和主日光 + 冷蓝背轮廓补光
+    scene.add(new THREE.HemisphereLight(0xfffbf2, 0xd9c2a6, 0.92));
+    const keyLight = new THREE.DirectionalLight(0xfff4e0, 1.15);
+    keyLight.position.set(15, 26, 16);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.bias = -0.0004;
+    keyLight.shadow.normalBias = 0.035;
+    keyLight.shadow.radius = 3;
+    keyLight.shadow.camera.left = -16; keyLight.shadow.camera.right = 16;
+    keyLight.shadow.camera.top = 16; keyLight.shadow.camera.bottom = -16;
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0xdceeff, 0.38);
+    rimLight.position.set(-14, 15, -12);
+    scene.add(rimLight);
 
     const roomGroup = new THREE.Group(), itemGroup = new THREE.Group();
     scene.add(roomGroup); scene.add(itemGroup);
@@ -769,6 +1165,7 @@
         gfx.sheepMesh.rotation.z = Math.sin(t * 1.2) * 0.024;
       }
       gfx.spinMeshes.forEach(m => { m.rotation.y += 0.008; m.rotation.x = Math.sin(t * 0.9) * 0.14; });
+      gfx.waterMeshes.forEach(m => { if (m.material?.map) { m.material.map.offset.x = t * 0.04; m.material.map.offset.y = Math.sin(t * 0.5) * 0.02; } });
       if (gfx.selRing && gfx.selRing.visible) {
         const pulse = 1 + Math.sin(t * 5) * 0.08;
         gfx.selRing.scale.set(pulse, 1, pulse);
@@ -780,45 +1177,37 @@
   }
 
   function resize3D() {
-    const host = $('homeFreeStage'); if (!host || !gfx.ready) return;
-    const w = Math.max(100, host.clientWidth), h = Math.max(100, host.clientHeight);
+    const host = $('homeFreeStage');
+    if (!gfx.ready || !host) return;
+    const w = host.clientWidth, h = host.clientHeight;
+    if (w < 60 || h < 60) return;
     gfx.camera.aspect = w / h; gfx.camera.updateProjectionMatrix();
-    gfx.renderer.setSize(w, h, false);
-    gfx.renderer.domElement.style.width = '100%'; gfx.renderer.domElement.style.height = '100%';
+    gfx.renderer.setSize(w, h);
   }
 
   function bind3DGestures(canvas) {
     const pointers = new Map();
     let mode = 'none', dragItemId = null, lastX = 0, lastY = 0, lastPinchDist = 0;
 
-    function pointerToNdc(e) {
+    const pointerToNdc = e => {
       const rect = canvas.getBoundingClientRect();
-      const isRot = !!document.querySelector('.free-home-card.grand-landscape');
-      if (isRot) {
-        const u = (e.clientY - rect.top) / Math.max(1, rect.height);
-        const v = 1 - (e.clientX - rect.left) / Math.max(1, rect.width);
-        return new THREE.Vector2(u * 2 - 1, -(v * 2 - 1));
-      }
-      return new THREE.Vector2(((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1, -((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1);
-    }
-
-    function pickItemAt(e) {
+      return new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+    };
+    const pickItemAt = e => {
       gfx.raycaster.setFromCamera(pointerToNdc(e), gfx.camera);
       const hits = gfx.raycaster.intersectObjects(gfx.itemGroup.children, true);
       if (!hits.length) return null;
       let cur = hits[0].object;
       while (cur && !cur.userData.itemId) cur = cur.parent;
       return cur ? cur.userData.itemId : null;
-    }
+    };
 
     canvas.addEventListener('pointerdown', e => {
       e.preventDefault(); canvas.setPointerCapture(e.pointerId);
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pointers.size === 2) {
-        mode = 'pinch';
         const pts = Array.from(pointers.values());
-        lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-        return;
+        lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y); mode = 'pinch'; return;
       }
       lastX = e.clientX; lastY = e.clientY;
       if (editMode && !document.querySelector('.free-home-card.grand-landscape')) {
@@ -875,9 +1264,7 @@
     }, { passive: false });
   }
 
-  // ==================== 📸 仅上传一张照片 → 云端 AI 自动建真实 360° 全彩 3D 房子（双人自动同步！） ====================
-  let isBuildingPhoto3D = false;
-
+  // ==================== 📸 仅上传一张房子照片 → AI 视觉识别户型 + 高精度 3D 建筑精雕建模！ ====================
   function setPhoto3DProgress(text, busy = true) {
     const stEl = $('photo3dStatus');
     const lbl = $('lblPhotoTo3D');
@@ -892,90 +1279,54 @@
     }
   }
 
-  async function postPhoto3D(payload) {
-    const r = await fetch(PHOTO_TO_3D_PROXY, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    const txt = await r.text();
-    let j = null;
-    try { j = JSON.parse(txt); } catch {}
-    if (!r.ok || !j) throw new Error(j?.error || `云端建模服务响应异常 (${r.status})`);
-    return j;
-  }
-
   async function buildReal3DHouseFromPhoto(file) {
     if (!file || isBuildingPhoto3D) return;
     isBuildingPhoto3D = true;
     try {
-      setPhoto3DProgress('🎨 1/3 正在智能识别照片中的建筑轮廓与抠图...', true);
-      const imgInfo = await processPhotoSimple(file, 768, 0.90);
-      const mimeMatch = imgInfo.dataUrl.match(/^data:([^;]+);base64,/);
-      const mimeType = mimeMatch ? mimeMatch[1] : 'image/jpeg';
-
-      let glbUrl = '';
-      // 主引擎：Stability AI Stable Fast 3D（全彩 PBR 真实 3D 建模，约 6~9 秒）
-      const p1 = await postPhoto3D({ action: 'sf3d_prepare', imageBase64: imgInfo.dataUrl, mimeType });
-      if (p1.ok && p1.sessionHash && p1.fileObj) {
-        setPhoto3DProgress('🏗️ 2/3 AI 正在把你的照片重塑成 360° 立体 3D 房子与贴图...', true);
-        const p2 = await postPhoto3D({ action: 'sf3d_run', sessionHash: p1.sessionHash, fileObj: p1.fileObj });
-        if (p2.ok && p2.glbUrl) glbUrl = p2.glbUrl;
-      }
-
-      // 备用引擎：如果主 GPU 引擎短暂排队，自动无缝切到备用 AI 3D 建模引擎
-      if (!glbUrl) {
-        setPhoto3DProgress('🔄 主引擎排队中，自动切换备用 AI 3D 建模引擎...', true);
-        const pf = await postPhoto3D({ action: 'frogleo_gen', imageBase64: imgInfo.dataUrl, mimeType });
-        if (pf.ok && pf.glbUrl) glbUrl = pf.glbUrl;
-        else throw new Error(pf.error || p1.error || '云端 3D 算力暂时繁忙，请过几秒再试一次');
-      }
-
-      setPhoto3DProgress('✨ 3/3 正在载入你的专属真 3D 房子并同步给 TA...', true);
-      const dlRes = await fetch(PHOTO_TO_3D_PROXY, {
+      setPhoto3DProgress('👁️ 1/2 AI 正在深度识别你的房子照片（户型、楼层、配色、庭院与家具）...', true);
+      const imgInfo = await processPhotoSimple(file, 640, 0.85);
+      const res = await fetch(PHOTO_TO_3D_PROXY, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'download', url: glbUrl }),
+        body: JSON.stringify({
+          imageBase64: imgInfo.dataUrl,
+          mimeType: 'image/jpeg',
+          colorHints: imgInfo.hints || {},
+        }),
       });
-      if (!dlRes.ok) throw new Error('3D 模型下载失败，请重试');
-      const buffer = await dlRes.arrayBuffer();
-      if (!buffer || buffer.byteLength < 256) throw new Error('生成的 3D 数据不完整，请重试');
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok || !json.blueprint) {
+        throw new Error(json.error || `云端视觉分析暂时繁忙 (${res.status})`);
+      }
 
-      const glbId = uid('glb_');
-      await saveGlbLocal(glbId, buffer);
+      setPhoto3DProgress('🏗️ 2/2 正在用高精度 3D 建筑引擎精雕建造并同步给 TA...', true);
+      const bp = json.blueprint;
       const room = getRoom();
-      room.bg.archType = 'custom_glb';
-      room.bg.glbId = glbId;
-      room.bg.glbChunks = 0;
-      // 把企鹅和小羊轻柔请到新房子前面的庭院草坪上，避免被挡在房子里面
+      room.name = bp.name || room.name;
+      room.bg.archType = 'photo_blueprint';
+      room.bg.blueprint = bp;
+      if (bp.palette?.wall) room.bg.wallColor = bp.palette.wall;
+      if (bp.palette?.floor) room.bg.floorColor = bp.palette.floor;
+
+      // 让小企鹅和小绵羊优雅站在新房子的庭院前排
+      const frontZ = bp.features?.hasPool ? 6.4 : 5.5;
       room.items.forEach(it => {
-        if (it.kind === 'duo_penguin') { it.x = -2.2; it.y = 0; it.z = 6.2; }
-        if (it.kind === 'duo_sheep') { it.x = 2.2; it.y = 0; it.z = 6.2; }
+        if (it.kind === 'duo_penguin') { it.x = -1.25; it.y = 0; it.z = frontZ; }
+        if (it.kind === 'duo_sheep') { it.x = 1.25; it.y = 0; it.z = frontZ; }
       });
+
       const who = bridge() ? bridge().getMyName() : '小企鹅';
-      addLog(`📸 ${who} 上传照片，AI 自动建好了专属 3D 房子`);
+      addLog(`📸 ${who} 上传照片定制了【${bp.name}】`);
+      syncHome();
       rebuildScene(true);
       applyViewPreset(false);
       renderHome();
       bridge()?.hearts(16, ['📸', '🏡', '✨', '💕']);
-      bridge()?.toast('🎉 照片已自动变成真实 360° 3D 房子！手指拖动可全角度旋转查看');
-      setPhoto3DProgress('✅ 3D 房子已生成！正在后台自动同步给 TA...', false);
-
-      if (window.BunnySync?.isConnected?.()) {
-        const info = await window.BunnySync.uploadBinaryChunked('glb_' + glbId, buffer);
-        if (info?.totalChunks) {
-          room.bg.glbChunks = info.totalChunks;
-          room.bg.glbRoomHash = window.BunnySync.getRoomHash();
-          syncHome();
-          setPhoto3DProgress('☁️ 专属照片 3D 房子已双人同步完成！', false);
-          setTimeout(() => setPhoto3DProgress('', false), 3500);
-        }
-      } else {
-        setTimeout(() => setPhoto3DProgress('', false), 3500);
-      }
+      bridge()?.toast(`✨ 已按你的照片精雕建成【${bp.name}】并同步给 TA！`);
+      setPhoto3DProgress(`✅ 已建成【${bp.name}】：${bp.summary || '可 360° 旋转并走进屋内查看'}`, false);
     } catch (err) {
       setPhoto3DProgress('', false);
-      bridge()?.toast(`⚠️ 自动生成 3D 房子失败：${err?.message || '请换一张清晰照片重试'}`);
+      bridge()?.toast(`⚠️ 照片建 3D 房失败：${err?.message || '请稍后再试'}`);
     } finally {
       isBuildingPhoto3D = false;
       const lbl = $('lblPhotoTo3D');
@@ -1097,8 +1448,8 @@
       $('btnToggle3DEdit').classList.toggle('active-edit', editMode);
     }
     if ($('btnToggleInside')) $('btnToggleInside').textContent = insideView ? '🏰 全景' : '🚶 走进屋内';
-    if ($('inpWallColor')) $('inpWallColor').value = room.bg?.wallColor || '#faf4ec';
-    if ($('inpFloorColor')) $('inpFloorColor').value = room.bg?.floorColor || '#dec5a4';
+    if ($('inpWallColor')) $('inpWallColor').value = room.bg?.wallColor || '#fbf6ef';
+    if ($('inpFloorColor')) $('inpFloorColor').value = room.bg?.floorColor || '#e2c7a4';
     if ($('btnDelRoom')) $('btnDelRoom').style.display = st.rooms.length > 1 ? 'inline-flex' : 'none';
 
     renderRoomTabs(); renderArchChips(); renderEditDock(); renderAiQuotaBadge();
@@ -1141,6 +1492,7 @@
     $('archStyleChips')?.querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => {
       const room = getRoom();
       room.bg.archType = btn.dataset.arch;
+      room.bg.blueprint = null;
       syncHome(); rebuildScene(true); renderHome();
       bridge()?.toast(`🏡 已切换为【${ARCH_NAMES[btn.dataset.arch]}】！`);
     }));
@@ -1150,7 +1502,6 @@
       if (!it) return;
       fn(it, room); syncHome(); rebuildScene(true); renderEditDock();
     };
-    // 支持一键把企鹅、小羊或任意摆件送上二楼弧形大露台或放回一楼庭院！
     $('btn3dFloor')?.addEventListener('click', () => modifySel(it => {
       if ((it.y || 0) > 1.5) { it.y = 0; it.z = Math.max(3.5, it.z || 4.8); }
       else { it.y = 3.4; it.x = Math.max(-4.5, Math.min(4.5, it.x || 0)); it.z = Math.max(-4.5, Math.min(2.2, it.z || -1.2)); }
@@ -1218,8 +1569,12 @@
 
     const updateColors = () => {
       const room = getRoom();
-      room.bg.wallColor = $('inpWallColor')?.value || '#faf4ec';
-      room.bg.floorColor = $('inpFloorColor')?.value || '#dec5a4';
+      room.bg.wallColor = $('inpWallColor')?.value || '#fbf6ef';
+      room.bg.floorColor = $('inpFloorColor')?.value || '#e2c7a4';
+      if (room.bg.blueprint?.palette) {
+        room.bg.blueprint.palette.wall = room.bg.wallColor;
+        room.bg.blueprint.palette.floor = room.bg.floorColor;
+      }
       syncHome(); rebuildScene(true);
     };
     $('inpWallColor')?.addEventListener('change', updateColors);
@@ -1227,14 +1582,14 @@
 
     $('btnResetRoomBg')?.addEventListener('click', () => {
       const room = getRoom();
-      room.bg = { archType: 'courtyard_villa', wallColor: '#faf4ec', floorColor: '#dec5a4', ambientTint: '#ffdfb0', showWindow: true, glbId: '', glbChunks: 0, glbRoomHash: '' };
+      room.bg = { archType: 'courtyard_villa', wallColor: '#fbf6ef', floorColor: '#e2c7a4', ambientTint: '#ffdfb0', showWindow: true, blueprint: null };
       syncHome(); rebuildScene(true); applyViewPreset(false); renderHome();
-      bridge()?.toast('🏡 已恢复精雕庭院双层 3D 别墅');
+      bridge()?.toast('🏡 已恢复电影级庭院双层 3D 别墅');
     });
     $('btnAddDuoBack')?.addEventListener('click', () => {
       const room = getRoom();
-      if (!room.items.some(x => x.kind === 'duo_penguin')) room.items.push({ id: 'duo_penguin', kind: 'duo_penguin', name: '小企鹅', x: -1.1, y: 0, z: 5.4, scale: 0.95, rotY: 0.25 });
-      if (!room.items.some(x => x.kind === 'duo_sheep')) room.items.push({ id: 'duo_sheep', kind: 'duo_sheep', name: '小绵羊', x: 1.1, y: 0, z: 5.4, scale: 0.95, rotY: -0.25 });
+      if (!room.items.some(x => x.kind === 'duo_penguin')) room.items.push({ id: 'duo_penguin', kind: 'duo_penguin', name: '小企鹅', x: -1.15, y: 0, z: 5.5, scale: 0.96, rotY: 0.25 });
+      if (!room.items.some(x => x.kind === 'duo_sheep')) room.items.push({ id: 'duo_sheep', kind: 'duo_sheep', name: '小绵羊', x: 1.15, y: 0, z: 5.5, scale: 0.96, rotY: -0.25 });
       syncHome(); rebuildScene(true); renderHome();
     });
     $('btnDelRoom')?.addEventListener('click', () => {
@@ -1256,5 +1611,14 @@
     applyRemoteEvent,
     exportSnapshot: () => st,
     getSummary: () => `3D 别墅「${getRoom().name}」（${ARCH_NAMES[getRoom().bg?.archType] || '庭院别墅'}）`,
+    // 仅供自动化测试查看相机角度与状态
+    _debugSetCam: (theta, phi, radius) => { gfx.theta = theta; gfx.phi = phi; gfx.radius = radius; updateCameraPosition(); },
+    _debugApplyBlueprint: bp => {
+      const room = getRoom();
+      room.name = bp.name || room.name;
+      room.bg.archType = 'photo_blueprint';
+      room.bg.blueprint = bp;
+      rebuildScene(true); renderHome();
+    },
   };
 })();
